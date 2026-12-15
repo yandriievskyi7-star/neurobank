@@ -1,0 +1,9 @@
+node_modules/
+tools/voices/
+tools/asr/
+tools/__pycache__/
+build/*
+!build/vo/
+out/stills*/
+out/*.wav
+out/video_silent.mp4

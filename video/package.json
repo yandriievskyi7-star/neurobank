@@ -1,0 +1,30 @@
+{
+  "name": "vtoroy-shans-video",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Второй шанс — часть 1. Remotion-проект ролика 1920x1080@60",
+  "scripts": {
+    "studio": "remotion studio src/index.ts",
+    "tts": "python3 tools/tts.py",
+    "timeline": "python3 tools/timeline.py && python3 tools/script_timed.py",
+    "audio": "python3 tools/audio.py",
+    "still": "remotion still src/index.ts Main",
+    "render": "remotion render src/index.ts Main out/video_silent.mp4 --muted",
+    "mux": "ffmpeg -y -loglevel error -i out/video_silent.mp4 -i out/mix.wav -map 0:v -map 1:a -c:v copy -c:a aac -b:a 320k -shortest -movflags +faststart out/vtoroy_shans_ch1.mp4",
+    "build": "npm run timeline && npm run audio && npm run render && npm run mux"
+  },
+  "dependencies": {
+    "@fontsource/jetbrains-mono": "5.3.1",
+    "@fontsource/montserrat": "5.3.1",
+    "@fontsource/unbounded": "5.3.1",
+    "@remotion/cli": "4.0.550",
+    "@remotion/noise": "4.0.550",
+    "react": "18.3.1",
+    "react-dom": "18.3.1",
+    "remotion": "4.0.550"
+  },
+  "devDependencies": {
+    "@types/react": "18.3.33",
+    "typescript": "7.0.2"
+  }
+}
