@@ -7,3 +7,5 @@ build/*
 out/stills*/
 out/*.wav
 out/*.mp4
+out/chk*/
+out/chk*_sheet*

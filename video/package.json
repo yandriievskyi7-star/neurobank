@@ -1,17 +1,18 @@
 {
-  "name": "vtoroy-shans-video",
+  "name": "chuzhoy-limonad-video",
   "version": "1.0.0",
   "private": true,
-  "description": "Второй шанс — часть 1. Remotion-проект ролика 1920x1080@60",
+  "description": "«Чужой лимонад» — анимационный мини-сериал из 3 частей. Remotion, 1920x1080@60",
   "scripts": {
     "studio": "remotion studio src/index.ts",
-    "tts": "python3 tools/tts.py",
+    "voice": "python3 tools/eleven.py",
     "timeline": "python3 tools/timeline.py && python3 tools/script_timed.py",
-    "audio": "python3 tools/audio.py",
-    "still": "remotion still src/index.ts Main",
-    "render": "remotion render src/index.ts Main out/video_silent.mp4 --muted",
-    "mux": "ffmpeg -y -loglevel error -i out/video_silent.mp4 -i out/mix.wav -map 0:v -map 1:a -c:v copy -c:a aac -b:a 320k -shortest -movflags +faststart out/vtoroy_shans_ch1.mp4",
-    "build": "npm run timeline && npm run audio && npm run render && npm run mux"
+    "mix": "python3 tools/mix.py 1 && python3 tools/mix.py 2 && python3 tools/mix.py 3",
+    "srt": "python3 tools/srt.py",
+    "build:1": "bash tools/build_part.sh 1",
+    "build:2": "bash tools/build_part.sh 2",
+    "build:3": "bash tools/build_part.sh 3",
+    "build": "npm run timeline && npm run build:1 && npm run build:2 && npm run build:3"
   },
   "dependencies": {
     "@fontsource/caveat": "^5.3.1",
