@@ -6,12 +6,12 @@ import {MONO, SANS} from '../fonts';
 type Chunk = {words: Word[]; s: number; e: number; speaker: string; lineEnd: number; nextStart: number};
 
 const LABEL: Record<string, {t: string; c: string; hl: string}> = {
-  NAR: {t: '', c: '#FFD84D', hl: '#FFD84D'},
-  TEMA: {t: 'ТЁМА', c: '#7FE7FF', hl: '#7FE7FF'},
-  LENA: {t: 'ЛЕНА', c: '#FF9CC2', hl: '#FF9CC2'},
-  LENA_ECHO: {t: 'ЛЕНА', c: '#B9C6E0', hl: '#DDE6F7'},
-  LENA_ADULT: {t: 'ЛЕНА', c: '#C59BFF', hl: '#D9B8FF'},
-  SYS: {t: 'СИСТЕМА', c: '#49D2FF', hl: '#49D2FF'},
+  SONYA: {t: '', c: '#FFD84D', hl: '#FFD84D'},
+  SONYA_D: {t: 'СОНЯ', c: '#FFB347', hl: '#FFC56B'},
+  DEN: {t: 'ДЕНИС', c: '#FF5A5A', hl: '#FF8A8A'},
+  ILYA: {t: 'ИЛЬЯ', c: '#7CC8FF', hl: '#9BD6FF'},
+  ILYA_L: {t: 'ПИСЬМО ИЛЬИ', c: '#C9E7FF', hl: '#BFE3FF'},
+  HOST: {t: 'ВЕДУЩИЙ', c: '#B794F6', hl: '#D2B8FF'},
 };
 
 const MAXC = 40;
@@ -46,21 +46,25 @@ const buildChunks = (): Chunk[] => {
   return out;
 };
 
-const CHUNKS = buildChunks();
+const CACHE = new Map<unknown, Chunk[]>();
+const chunks = (): Chunk[] => {
+  if (!CACHE.has(TL)) CACHE.set(TL, buildChunks());
+  return CACHE.get(TL)!;
+};
 
 export const Subtitles: React.FC<{f: number}> = ({f}) => {
   const t = f / FPS;
-  const c = CHUNKS.find((x) => t >= x.s - 0.06 && t <= x.e);
+  const c = chunks().find((x) => t >= x.s - 0.06 && t <= x.e);
   if (!c) return null;
   const lab = LABEL[c.speaker];
-  const isSys = c.speaker === 'SYS';
+  const isSys = false;
   const appear = clamp((t - (c.s - 0.06)) / 0.1);
   const vanish = clamp((c.e - t) / 0.08);
   const a = Math.min(appear, vanish);
   return (
     <div style={{position: 'absolute', left: 0, right: 0, bottom: 64, display: 'flex', flexDirection: 'column', alignItems: 'center', opacity: a}}>
       {lab.t ? (
-        <div style={{fontFamily: MONO, fontWeight: 800, fontSize: 22, letterSpacing: 3, color: '#0A0D14', background: lab.c, padding: '3px 12px', borderRadius: 5, marginBottom: 10, transform: `translateY(${(1 - appear) * 8}px)`}}>
+        <div style={{fontFamily: MONO, fontWeight: 800, fontSize: 28, letterSpacing: 3, color: '#0A0D14', background: lab.c, padding: '3px 12px', borderRadius: 5, marginBottom: 10, transform: `translateY(${(1 - appear) * 8}px)`}}>
           {lab.t}
         </div>
       ) : null}
@@ -70,7 +74,7 @@ export const Subtitles: React.FC<{f: number}> = ({f}) => {
           fontSize: isSys ? 46 : 52, lineHeight: 1.18, color: '#FFFFFF', padding: '10px 28px 14px',
           background: 'rgba(5,7,14,0.5)', borderRadius: 14,
           textShadow: '0 3px 0 rgba(0,0,0,0.85), 0 0 14px rgba(0,0,0,0.9), 2px 0 0 #000, -2px 0 0 #000, 0 -2px 0 #000',
-          transform: `translateY(${(1 - appear) * 10}px)`, fontStyle: c.speaker === 'LENA_ECHO' ? 'italic' : 'normal',
+          transform: `translateY(${(1 - appear) * 10}px)`, fontStyle: c.speaker === 'ILYA_L' ? 'italic' : 'normal',
         }}
       >
         {c.words.map((w, i) => {

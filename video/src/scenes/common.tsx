@@ -1,7 +1,7 @@
 import React from 'react';
 import {drift, shakeAt, Shake, track, K} from '../anim';
-import {Cam} from '../components/Cam';
-import {Kind} from '../components/Person';
+import {Cam, Svg} from '../components/Cam';
+export {headOf} from '../components/Person';
 
 export type CamV = {x: number; y: number; z: number};
 
@@ -19,19 +19,22 @@ export const CamView: React.FC<{c: CamState; w?: number; h?: number; style?: Rea
   </Cam>
 );
 
+/** Сцена в SVG под камерой: ширина мира w */
+export const Stage: React.FC<{c: CamState; w?: number; h?: number; children: React.ReactNode; style?: React.CSSProperties}> = ({c, w = 2600, h = 1200, children, style}) => (
+  <CamView c={c} w={w} h={h} style={style}>
+    <Svg w={w} h={h}>{children}</Svg>
+  </CamView>
+);
+
 /** Перевод координат сцены в экранные (для меток поверх кадра) */
 export const toScreen = (c: CamState, x: number, y: number) => ({x: c.sx + (x - c.x) * c.z, y: c.sy + (y - c.y) * c.z});
 
-const BODY_H: Record<Kind, {r: number; neck: number; torso: number; th: number; sh: number}> = {
-  kid: {r: 50, neck: 7, torso: 104, th: 50, sh: 52},
-  teenF: {r: 40, neck: 13, torso: 148, th: 92, sh: 92},
-  teenM: {r: 41, neck: 14, torso: 160, th: 98, sh: 98},
-  adultM: {r: 42, neck: 15, torso: 168, th: 100, sh: 100},
-  adultF: {r: 40, neck: 15, torso: 156, th: 98, sh: 98},
-};
-/** Центр головы персонажа в координатах сцены */
-export const headOf = (kind: Kind, x: number, y: number, s = 1, sit = false) => {
-  const b = BODY_H[kind];
-  const hip = sit ? 0 : -(b.th + b.sh);
-  return {x, y: y + s * (hip - b.torso - b.neck - b.r * 0.86), r: b.r * s};
-};
+/** Полноэкранная вставка (крупный план) в SVG 1920×1080 */
+export const Full: React.FC<{children: React.ReactNode; bg?: string; style?: React.CSSProperties}> = ({children, bg, style}) => (
+  <div style={{position: 'absolute', inset: 0, background: bg, ...style}}>
+    <Svg>{children}</Svg>
+  </div>
+);
+
+/** Склейка: показывает детей только на [a,b) */
+export const Shot: React.FC<{f: number; a: number; b?: number; children: React.ReactNode}> = ({f, a, b = 1e9, children}) => (f >= a && f < b ? <>{children}</> : null);

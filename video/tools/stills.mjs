@@ -5,7 +5,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 const [outDir = 'out/stills', scaleArg = '0.5', ...rest] = process.argv.slice(2);
-const tl = JSON.parse(fs.readFileSync('src/timeline.json', 'utf8'));
+const part = process.env.PART || '1';
+const tl = JSON.parse(fs.readFileSync(`src/timeline/part${part}.json`, 'utf8'));
 let frames = rest.filter((x) => /^\d+$/.test(x)).map(Number);
 const labels = {};
 if (!frames.length || rest.includes('marks')) {
@@ -15,7 +16,7 @@ if (!frames.length || rest.includes('marks')) {
 frames = [...new Set(frames)].sort((a, b) => a - b);
 fs.mkdirSync(outDir, {recursive: true});
 const serveUrl = await bundle({entryPoint: path.resolve('src/index.ts')});
-const composition = await selectComposition({serveUrl, id: 'Main', browserExecutable: '/opt/pw-browsers/chromium_headless_shell'});
+const composition = await selectComposition({serveUrl, id: `Part${part}`, browserExecutable: '/opt/pw-browsers/chromium_headless_shell'});
 const t0 = Date.now();
 for (const fr of frames) {
   const out = path.join(outDir, `f${String(fr).padStart(5, '0')}.png`);

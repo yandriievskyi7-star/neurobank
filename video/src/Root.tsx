@@ -1,9 +1,13 @@
 import React from 'react';
 import {Composition} from 'remotion';
-import {Main} from './Main';
-import {TOTAL_FRAMES, FPS} from './tl';
+import {Part} from './Part';
+import {FPS, framesOf} from './tl';
 import './fonts';
 
 export const Root: React.FC = () => (
-  <Composition id="Main" component={Main} durationInFrames={TOTAL_FRAMES} fps={FPS} width={1920} height={1080} />
+  <>
+    {[1, 2, 3].map((p) => (
+      <Composition key={p} id={`Part${p}`} component={Part} defaultProps={{part: p}} durationInFrames={framesOf(p)} fps={FPS} width={1920} height={1080} />
+    ))}
+  </>
 );

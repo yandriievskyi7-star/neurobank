@@ -15,6 +15,10 @@ import j700c from '@fontsource/jetbrains-mono/files/jetbrains-mono-cyrillic-700-
 import j700l from '@fontsource/jetbrains-mono/files/jetbrains-mono-latin-700-normal.woff2';
 import j800c from '@fontsource/jetbrains-mono/files/jetbrains-mono-cyrillic-800-normal.woff2';
 import j800l from '@fontsource/jetbrains-mono/files/jetbrains-mono-latin-800-normal.woff2';
+import c700c from '@fontsource/caveat/files/caveat-cyrillic-700-normal.woff2';
+import c700l from '@fontsource/caveat/files/caveat-latin-700-normal.woff2';
+import r900c from '@fontsource/rubik/files/rubik-cyrillic-900-normal.woff2';
+import r900l from '@fontsource/rubik/files/rubik-latin-900-normal.woff2';
 
 const CYR = 'U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116';
 const LAT =
@@ -23,6 +27,8 @@ const LAT =
 export const SANS = 'Montserrat, sans-serif';
 export const DISPLAY = 'Unbounded, Montserrat, sans-serif';
 export const MONO = 'JBMono, monospace';
+export const HAND = 'Caveat, cursive';
+export const RUBIK = 'Rubik, Montserrat, sans-serif';
 
 const faces: [string, string, string, string][] = [
   ['Montserrat', m700c, '700', CYR], ['Montserrat', m700l, '700', LAT],
@@ -33,6 +39,8 @@ const faces: [string, string, string, string][] = [
   ['JBMono', j500c, '500', CYR], ['JBMono', j500l, '500', LAT],
   ['JBMono', j700c, '700', CYR], ['JBMono', j700l, '700', LAT],
   ['JBMono', j800c, '800', CYR], ['JBMono', j800l, '800', LAT],
+  ['Caveat', c700c, '700', CYR], ['Caveat', c700l, '700', LAT],
+  ['Rubik', r900c, '900', CYR], ['Rubik', r900l, '900', LAT],
 ];
 
 if (typeof document !== 'undefined') {
