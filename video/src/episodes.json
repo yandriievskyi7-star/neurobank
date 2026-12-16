@@ -1,0 +1,356 @@
+[
+ {
+  "n": 1,
+  "title": "Кривое солнышко",
+  "frames": 3445,
+  "pieces": [
+   {
+    "kind": "clip",
+    "role": "main",
+    "part": 1,
+    "from": 0,
+    "to": 3265,
+    "at": 0
+   },
+   {
+    "kind": "end",
+    "at": 3265,
+    "len": 180,
+    "part": 1,
+    "frame": 3264
+   }
+  ]
+ },
+ {
+  "n": 2,
+  "title": "Допустим, я",
+  "frames": 2574,
+  "pieces": [
+   {
+    "kind": "clip",
+    "role": "teaser",
+    "part": 1,
+    "from": 5002,
+    "to": 5127,
+    "at": 0
+   },
+   {
+    "kind": "card",
+    "at": 125,
+    "len": 60
+   },
+   {
+    "kind": "clip",
+    "role": "main",
+    "part": 1,
+    "from": 3269,
+    "to": 5478,
+    "at": 185
+   },
+   {
+    "kind": "end",
+    "at": 2394,
+    "len": 180,
+    "part": 1,
+    "frame": 5477
+   }
+  ]
+ },
+ {
+  "n": 3,
+  "title": "Ярмарка",
+  "frames": 4093,
+  "pieces": [
+   {
+    "kind": "clip",
+    "role": "teaser",
+    "part": 1,
+    "from": 8610,
+    "to": 8761,
+    "at": 0
+   },
+   {
+    "kind": "card",
+    "at": 151,
+    "len": 60
+   },
+   {
+    "kind": "clip",
+    "role": "main",
+    "part": 1,
+    "from": 5482,
+    "to": 9184,
+    "at": 211
+   },
+   {
+    "kind": "end",
+    "at": 3913,
+    "len": 180,
+    "part": 1,
+    "frame": 9183
+   }
+  ]
+ },
+ {
+  "n": 4,
+  "title": "Обещай, что отдашь",
+  "frames": 3121,
+  "pieces": [
+   {
+    "kind": "clip",
+    "role": "teaser",
+    "part": 1,
+    "from": 9446,
+    "to": 9700,
+    "at": 0
+   },
+   {
+    "kind": "card",
+    "at": 254,
+    "len": 60
+   },
+   {
+    "kind": "clip",
+    "role": "main",
+    "part": 1,
+    "from": 9187,
+    "to": 10333,
+    "at": 314
+   },
+   {
+    "kind": "clip",
+    "role": "main",
+    "part": 2,
+    "from": 448,
+    "to": 874,
+    "at": 1460
+   },
+   {
+    "kind": "clip",
+    "role": "main",
+    "part": 2,
+    "from": 998,
+    "to": 2053,
+    "at": 1886
+   },
+   {
+    "kind": "end",
+    "at": 2941,
+    "len": 180,
+    "part": 2,
+    "frame": 2052
+   }
+  ]
+ },
+ {
+  "n": 5,
+  "title": "Не тот вкус",
+  "frames": 3420,
+  "pieces": [
+   {
+    "kind": "clip",
+    "role": "teaser",
+    "part": 2,
+    "from": 3090,
+    "to": 3329,
+    "at": 0
+   },
+   {
+    "kind": "card",
+    "at": 239,
+    "len": 60
+   },
+   {
+    "kind": "clip",
+    "role": "main",
+    "part": 2,
+    "from": 2057,
+    "to": 4998,
+    "at": 299
+   },
+   {
+    "kind": "end",
+    "at": 3240,
+    "len": 180,
+    "part": 2,
+    "frame": 4997
+   }
+  ]
+ },
+ {
+  "n": 6,
+  "title": "Письмо",
+  "frames": 3679,
+  "pieces": [
+   {
+    "kind": "clip",
+    "role": "teaser",
+    "part": 2,
+    "from": 5190,
+    "to": 5283,
+    "at": 0
+   },
+   {
+    "kind": "card",
+    "at": 93,
+    "len": 60
+   },
+   {
+    "kind": "clip",
+    "role": "main",
+    "part": 2,
+    "from": 5001,
+    "to": 8347,
+    "at": 153
+   },
+   {
+    "kind": "end",
+    "at": 3499,
+    "len": 180,
+    "part": 2,
+    "frame": 8346
+   }
+  ]
+ },
+ {
+  "n": 7,
+  "title": "Тот самый вкус",
+  "frames": 2114,
+  "pieces": [
+   {
+    "kind": "clip",
+    "role": "teaser",
+    "part": 2,
+    "from": 9728,
+    "to": 9856,
+    "at": 0
+   },
+   {
+    "kind": "card",
+    "at": 128,
+    "len": 60
+   },
+   {
+    "kind": "clip",
+    "role": "main",
+    "part": 2,
+    "from": 8351,
+    "to": 10097,
+    "at": 188
+   },
+   {
+    "kind": "end",
+    "at": 1934,
+    "len": 180,
+    "part": 2,
+    "frame": 10096
+   }
+  ]
+ },
+ {
+  "n": 8,
+  "title": "Ультиматум",
+  "frames": 3638,
+  "pieces": [
+   {
+    "kind": "clip",
+    "role": "teaser",
+    "part": 3,
+    "from": 1013,
+    "to": 1286,
+    "at": 0
+   },
+   {
+    "kind": "card",
+    "at": 273,
+    "len": 60
+   },
+   {
+    "kind": "clip",
+    "role": "main",
+    "part": 3,
+    "from": 0,
+    "to": 328,
+    "at": 333
+   },
+   {
+    "kind": "clip",
+    "role": "main",
+    "part": 3,
+    "from": 452,
+    "to": 3249,
+    "at": 661
+   },
+   {
+    "kind": "end",
+    "at": 3458,
+    "len": 180,
+    "part": 3,
+    "frame": 3248
+   }
+  ]
+ },
+ {
+  "n": 9,
+  "title": "Секретный ингредиент",
+  "frames": 3739,
+  "pieces": [
+   {
+    "kind": "clip",
+    "role": "teaser",
+    "part": 3,
+    "from": 3803,
+    "to": 3912,
+    "at": 0
+   },
+   {
+    "kind": "card",
+    "at": 109,
+    "len": 60
+   },
+   {
+    "kind": "clip",
+    "role": "main",
+    "part": 3,
+    "from": 3252,
+    "to": 6642,
+    "at": 169
+   },
+   {
+    "kind": "end",
+    "at": 3559,
+    "len": 180,
+    "part": 3,
+    "frame": 6641
+   }
+  ]
+ },
+ {
+  "n": 10,
+  "title": "Правда",
+  "frames": 3020,
+  "pieces": [
+   {
+    "kind": "clip",
+    "role": "teaser",
+    "part": 3,
+    "from": 6846,
+    "to": 7094,
+    "at": 0
+   },
+   {
+    "kind": "card",
+    "at": 248,
+    "len": 60
+   },
+   {
+    "kind": "clip",
+    "role": "main",
+    "part": 3,
+    "from": 6642,
+    "to": 9354,
+    "at": 308
+   }
+  ]
+ }
+]

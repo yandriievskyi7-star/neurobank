@@ -8,6 +8,9 @@
 | 2 | РЕЦЕПТ | 2:52 |
 | 3 | СЕКРЕТНЫЙ ИНГРЕДИЕНТ | 2:36 |
 
+Та же история нарезана ещё и на **10 коротких серий по 35–68 секунд** (до 1:10).
+У каждой серии есть тизер, карточка «ЧАСТЬ N» и клиффхэнгер. Файлы: `out/chuzhoy_limonad_epNN.mp4`, список серий — в `SCRIPT.md`.
+
 Как делается каждая часть:
 
 - **Картинка:** Remotion (React + SVG, векторные персонажи с липсинком).
@@ -31,6 +34,9 @@ tools/mix.py N         музыка по настроениям, SFX, атмос
 tools/dsp.py           синтезаторы и DSP для mix.py
 tools/srt.py N         субтитры .srt из пословных таймингов
 tools/build_part.sh N  mix → render → mux → srt
+tools/episodes.py      нарезка на 10 серий → src/episodes.json; с аргументом audio → out/epNN_mix.wav
+tools/build_episodes.py  серии из готовых out/partN_silent.mp4 + вставки Remotion → out/chuzhoy_limonad_epNN.mp4
+src/Episode.tsx        композиции Episode1..Episode10 (тизер, карточка, куски частей, финальная карточка)
 src/Part.tsx           композиции Part1..Part3; сцены в src/scenes/p{1,2,3}.tsx, декорации в src/sets
 ```
 
@@ -41,6 +47,7 @@ npm install
 pip install soundfile scipy numpy pillow
 npm run build            # таймлайн + все три части
 bash tools/build_part.sh 2   # или одну часть
+python3 tools/episodes.py audio && python3 tools/build_episodes.py && python3 tools/srt.py episodes   # 10 серий
 ```
 
 Озвучка уже лежит в `build/vo`. Переозвучивать нужно только после правок текста в `story.py`.

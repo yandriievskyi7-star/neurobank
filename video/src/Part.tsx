@@ -11,9 +11,11 @@ import {P3} from './scenes/p3';
 export type SceneMap = Record<string, React.FC<{f: number}>>;
 const PARTS: Record<number, SceneMap> = {1: P1, 2: P2, 3: P3};
 
-export const Part: React.FC<{part: number}> = ({part}) => {
+export const Part: React.FC<{part: number}> = ({part}) => <PartFrame part={part} f={useCurrentFrame()} />;
+
+/** Кадр f большой части part — для склейки серий из кусков. */
+export const PartFrame: React.FC<{part: number; f: number; subs?: boolean}> = ({part, f, subs = true}) => {
   setTL(part);
-  const f = useCurrentFrame();
   const map = PARTS[part];
   const cur = TL.scenes.find((s) => {
     const r = scene(s.id);
@@ -28,7 +30,7 @@ export const Part: React.FC<{part: number}> = ({part}) => {
       {C ? <C f={f} /> : null}
       <Vignette k={0.42} />
       <Grain f={f} o={0.05} />
-      <Subtitles f={f} />
+      {subs ? <Subtitles f={f} /> : null}
       <div style={{position: 'absolute', inset: 0, background: '#000', opacity: Math.max(fadeIn, fadeOut), pointerEvents: 'none'}} />
     </AbsoluteFill>
   );
