@@ -1,4 +1,5 @@
 import React from 'react';
+import {V, VERT} from '../vert';
 import {back, clamp, easeOut, ramp, whip} from '../anim';
 import {Svg} from '../components/Cam';
 import {Flash} from '../components/Overlays';
@@ -27,10 +28,12 @@ const Polaroid: React.FC<{f: number; at: number; out: number; rot: number; child
   const a = ramp(f, at, at + 14, back);
   const o = 1 - ramp(f, out - 8, out);
   return (
+    <V x={440} w={1040} k={0.84}>
     <div style={{position: 'absolute', left: 960 - 520, top: 70, width: 1040, height: 760, transform: `rotate(${rot}deg) scale(${0.7 + 0.3 * a})`, opacity: Math.min(1, a * 2) * o, background: '#FFFFFF', padding: '26px 26px 110px', boxShadow: '0 30px 60px rgba(0,0,0,0.5)'}}>
       <div style={{width: '100%', height: '100%', overflow: 'hidden', filter: 'sepia(0.35) saturate(0.9)'}}>{children}</div>
       <div style={{position: 'absolute', left: 0, right: 0, bottom: 22, textAlign: 'center', fontFamily: HAND, fontWeight: 700, fontSize: 60, color: '#2B3A67'}}>{label}</div>
     </div>
+    </V>
   );
 };
 
@@ -175,10 +178,12 @@ const Brand: React.FC<{f: number}> = ({f}) => {
               const x = [120, 1380, 160, 1340, 760][i];
               const y = [140, 180, 470, 520, 90][i];
               return (
-                <div key={i} style={{position: 'absolute', left: x, top: y, transform: `scale(${a})`, background: '#FFFFFF', borderRadius: 30, padding: '14px 26px', fontFamily: SANS, fontWeight: 800, fontSize: 34, color: '#222', boxShadow: '0 10px 24px rgba(0,0,0,0.3)'}}>
+                <V key={i} x={x} w={c.length * 19 + 80} k={0.85}>
+                <div style={{position: 'absolute', left: x, top: VERT.on ? [60, 200, 520, 660, 340][i] : y, transform: `scale(${a})`, background: '#FFFFFF', borderRadius: 30, padding: '14px 26px', fontFamily: SANS, fontWeight: 800, fontSize: 34, color: '#222', boxShadow: '0 10px 24px rgba(0,0,0,0.3)'}}>
                   <span style={{color: '#E64980'}}>♥ </span>
                   {c}
                 </div>
+                </V>
               );
             })}
           </div>
@@ -269,13 +274,13 @@ const Cracks: React.FC<{f: number}> = ({f}) => {
         <Full bg="#1E2230">
           <Backdrop a="#3A4260" b="#141824" />
         </Full>
-        <Panel f={f} at={tTaste} x={110} y={90} w={800} h={640} rot={-2}>
+        <Panel f={f} at={tTaste} x={110} y={90} w={800} h={640} rot={-2} vk={0.6}>
           <MiniSvg vb="0 0 1920 1080" bg="#FFE7A0">
             <Backdrop a="#FFF4C8" b="#F7B955" rays={0.6} f={f} />
             <BigBottle f={f} x={960} y={1060} s={1.25} />
           </MiniSvg>
         </Panel>
-        <Panel f={f} at={tTaste + 30} x={1010} y={90} w={800} h={640} rot={2}>
+        <Panel f={f} at={tTaste + 30} x={1010} y={90} w={800} h={640} rot={2} vk={0.6}>
           <MiniSvg vb="0 0 1920 1080" bg="#D7E3EE">
             <Backdrop a="#F4FAFF" b="#9DB4C8" />
             <BigBottle f={f} x={960} y={1060} s={1.25} name="СОНЯ" sun={0} tint="#F4E7A8" />
@@ -388,6 +393,7 @@ const Box: React.FC<{f: number}> = ({f}) => {
         </Full>
         {handCmp ? (
           <div style={{position: 'absolute', inset: 0, background: 'rgba(10,8,6,0.75)'}}>
+            <div style={{position: 'absolute', inset: 0, transform: VERT.on ? 'scale(0.56)' : undefined, transformOrigin: '960px 400px'}}>
             <div style={{position: 'absolute', left: 160, top: 170, width: 700, height: 420, background: '#FFFFFF', transform: 'rotate(-3deg)', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', boxShadow: '0 20px 40px rgba(0,0,0,0.5)'}}>
               <div style={{fontFamily: SANS, fontWeight: 800, fontSize: 30, color: '#888'}}>открытка от Дениса</div>
               <div style={{fontFamily: 'Rubik', fontWeight: 900, fontSize: 70, color: '#1C3D8F', marginTop: 20, letterSpacing: 6}}>С ДР! Д.</div>
@@ -397,6 +403,7 @@ const Box: React.FC<{f: number}> = ({f}) => {
               <div style={{fontFamily: HAND, fontWeight: 700, fontSize: 110, color: '#2B3A67', marginTop: 10}}>Соне</div>
             </div>
             <div style={{position: 'absolute', left: 0, right: 0, top: 330, textAlign: 'center', fontFamily: RUBIK, fontWeight: 900, fontSize: 150, color: '#FF6B6B', textShadow: '0 8px 0 rgba(0,0,0,0.5)', transform: `scale(${ramp(f, tHand + 20, tHand + 34, back)})`}}>≠</div>
+            </div>
           </div>
         ) : null}
         <Callout f={f} from={tSun} to={tHeart} x={1395} y={500} r={110} text="ТО САМОЕ!" tx={1080} ty={140} />

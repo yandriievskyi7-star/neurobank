@@ -2,6 +2,7 @@ import React from 'react';
 import {AbsoluteFill, useCurrentFrame} from 'remotion';
 import {scene, setTL, TL} from './tl';
 import {ramp} from './anim';
+import {VERT} from './vert';
 import {Subtitles} from './components/Subtitles';
 import {Grain, Vignette} from './components/Overlays';
 import {P1} from './scenes/p1';
@@ -11,7 +12,10 @@ import {P3} from './scenes/p3';
 export type SceneMap = Record<string, React.FC<{f: number}>>;
 const PARTS: Record<number, SceneMap> = {1: P1, 2: P2, 3: P3};
 
-export const Part: React.FC<{part: number}> = ({part}) => <PartFrame part={part} f={useCurrentFrame()} />;
+export const Part: React.FC<{part: number}> = ({part}) => {
+  VERT.on = false;
+  return <PartFrame part={part} f={useCurrentFrame()} />;
+};
 
 /** Кадр f большой части part — для склейки серий из кусков. */
 export const PartFrame: React.FC<{part: number; f: number; subs?: boolean}> = ({part, f, subs = true}) => {

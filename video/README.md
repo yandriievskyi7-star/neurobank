@@ -11,6 +11,8 @@
 Та же история нарезана ещё и на **10 коротких серий по 35–68 секунд** (до 1:10).
 У каждой серии есть тизер, карточка «ЧАСТЬ N» и клиффхэнгер. Файлы: `out/chuzhoy_limonad_epNN.mp4`, список серий — в `SCRIPT.md`.
 
+Для **YouTube Shorts** есть вертикальные версии этих же серий (1080×1920): сверху шапка «ЧАСТЬ N», в центре увеличенный кадр, ниже крупные субтитры. Файлы: `out/chuzhoy_limonad_short_epNN.mp4`. Субтитры .srt те же, что у горизонтальных серий.
+
 Как делается каждая часть:
 
 - **Картинка:** Remotion (React + SVG, векторные персонажи с липсинком).
@@ -36,6 +38,8 @@ tools/srt.py N         субтитры .srt из пословных тайми�
 tools/build_part.sh N  mix → render → mux → srt
 tools/episodes.py      нарезка на 10 серий → src/episodes.json; с аргументом audio → out/epNN_mix.wav
 tools/build_episodes.py  серии из готовых out/partN_silent.mp4 + вставки Remotion → out/chuzhoy_limonad_epNN.mp4
+tools/build_shorts.py  вертикальные серии (композиции ShortN, src/Short.tsx) + out/epNN_mix.wav → out/chuzhoy_limonad_short_epNN.mp4
+src/vert.tsx           вертикальный режим: плашки и подписи сдвигаются к центру кадра
 src/Episode.tsx        композиции Episode1..Episode10 (тизер, карточка, куски частей, финальная карточка)
 src/Part.tsx           композиции Part1..Part3; сцены в src/scenes/p{1,2,3}.tsx, декорации в src/sets
 ```
@@ -48,6 +52,7 @@ pip install soundfile scipy numpy pillow
 npm run build            # таймлайн + все три части
 bash tools/build_part.sh 2   # или одну часть
 python3 tools/episodes.py audio && python3 tools/build_episodes.py && python3 tools/srt.py episodes   # 10 серий
+python3 tools/build_shorts.py   # 10 вертикальных серий для Shorts (после серий: нужен out/epNN_mix.wav)
 ```
 
 Озвучка уже лежит в `build/vo`. Переозвучивать нужно только после правок текста в `story.py`.

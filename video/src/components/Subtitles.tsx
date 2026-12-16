@@ -14,9 +14,7 @@ const LABEL: Record<string, {t: string; c: string; hl: string}> = {
   HOST: {t: 'ВЕДУЩИЙ', c: '#B794F6', hl: '#D2B8FF'},
 };
 
-const MAXC = 40;
-
-const buildChunks = (): Chunk[] => {
+const buildChunks = (MAXC: number): Chunk[] => {
   const out: Chunk[] = [];
   TL.lines.forEach((ln, li) => {
     const next = TL.lines[li + 1];
@@ -47,14 +45,17 @@ const buildChunks = (): Chunk[] => {
 };
 
 const CACHE = new Map<unknown, Chunk[]>();
-const chunks = (): Chunk[] => {
-  if (!CACHE.has(TL)) CACHE.set(TL, buildChunks());
-  return CACHE.get(TL)!;
+const CACHE_V = new Map<unknown, Chunk[]>();
+const chunks = (vert: boolean): Chunk[] => {
+  const c = vert ? CACHE_V : CACHE;
+  if (!c.has(TL)) c.set(TL, buildChunks(vert ? 26 : 40));
+  return c.get(TL)!;
 };
 
-export const Subtitles: React.FC<{f: number}> = ({f}) => {
+/** vert: вариант для Shorts — крупнее, уже, прижат к верху своего контейнера */
+export const Subtitles: React.FC<{f: number; vert?: boolean}> = ({f, vert = false}) => {
   const t = f / FPS;
-  const c = chunks().find((x) => t >= x.s - 0.06 && t <= x.e);
+  const c = chunks(vert).find((x) => t >= x.s - 0.06 && t <= x.e);
   if (!c) return null;
   const lab = LABEL[c.speaker];
   const isSys = false;
@@ -62,16 +63,16 @@ export const Subtitles: React.FC<{f: number}> = ({f}) => {
   const vanish = clamp((c.e - t) / 0.08);
   const a = Math.min(appear, vanish);
   return (
-    <div style={{position: 'absolute', left: 0, right: 0, bottom: 64, display: 'flex', flexDirection: 'column', alignItems: 'center', opacity: a}}>
+    <div style={{position: 'absolute', left: 0, right: 0, ...(vert ? {top: 0} : {bottom: 64}), display: 'flex', flexDirection: 'column', alignItems: 'center', opacity: a}}>
       {lab.t ? (
-        <div style={{fontFamily: MONO, fontWeight: 800, fontSize: 28, letterSpacing: 3, color: '#0A0D14', background: lab.c, padding: '3px 12px', borderRadius: 5, marginBottom: 10, transform: `translateY(${(1 - appear) * 8}px)`}}>
+        <div style={{fontFamily: MONO, fontWeight: 800, fontSize: vert ? 32 : 28, letterSpacing: 3, color: '#0A0D14', background: lab.c, padding: '3px 12px', borderRadius: 5, marginBottom: 10, transform: `translateY(${(1 - appear) * 8}px)`}}>
           {lab.t}
         </div>
       ) : null}
       <div
         style={{
-          maxWidth: 1500, textAlign: 'center', fontFamily: isSys ? MONO : SANS, fontWeight: isSys ? 800 : 800,
-          fontSize: isSys ? 46 : 52, lineHeight: 1.18, color: '#FFFFFF', padding: '10px 28px 14px',
+          maxWidth: vert ? 1000 : 1500, textAlign: 'center', fontFamily: isSys ? MONO : SANS, fontWeight: isSys ? 800 : 800,
+          fontSize: vert ? 66 : 52, lineHeight: 1.18, color: '#FFFFFF', padding: '10px 28px 14px',
           background: 'rgba(5,7,14,0.5)', borderRadius: 14,
           textShadow: '0 3px 0 rgba(0,0,0,0.85), 0 0 14px rgba(0,0,0,0.9), 2px 0 0 #000, -2px 0 0 #000, 0 -2px 0 #000',
           transform: `translateY(${(1 - appear) * 10}px)`, fontStyle: c.speaker === 'ILYA_L' ? 'italic' : 'normal',
@@ -82,7 +83,7 @@ export const Subtitles: React.FC<{f: number}> = ({f}) => {
           const done = t > w.e + 0.04;
           const pop = active ? 1 + 0.06 * Math.sin(clamp((t - w.s) / Math.max(0.05, w.e - w.s)) * Math.PI) : 1;
           return (
-            <span key={i} style={{display: 'inline-block', marginRight: 14, color: active ? lab.hl : done ? '#FFFFFF' : 'rgba(255,255,255,0.78)', transform: `scale(${pop})`}}>
+            <span key={i} style={{display: 'inline-block', marginRight: vert ? 16 : 14, color: active ? lab.hl : done ? '#FFFFFF' : 'rgba(255,255,255,0.78)', transform: `scale(${pop})`}}>
               {w.w}
             </span>
           );

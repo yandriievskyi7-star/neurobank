@@ -1,4 +1,5 @@
 import React from 'react';
+import {V} from '../vert';
 import {back, clamp, easeOut, ramp, rnd} from '../anim';
 import {HAND} from '../fonts';
 import {Drops} from './Fx';
@@ -128,12 +129,14 @@ export const FlavorPop: React.FC<{f: number; at: number; x: number; y: number; k
     }
   })();
   return (
+    <V x={x - 130} w={260}>
     <div style={{position: 'absolute', left: x - 110, top: y - 110 + fl, width: 220, height: 280, transform: `scale(${a})`, opacity: clamp(a * 2)}}>
       <svg width={220} height={220} viewBox="-110 -110 220 220" style={{filter: 'drop-shadow(0 10px 12px rgba(0,0,0,0.25))'}}>
         {icon}
       </svg>
       <div style={{position: 'absolute', left: '50%', top: 200, transform: 'translateX(-50%)', fontFamily: 'Rubik', fontWeight: 900, fontSize: 34, lineHeight: 1.05, color: '#FFFFFF', padding: '6px 14px 8px', background: '#E8590C', borderRadius: 10, boxShadow: '0 5px 0 rgba(0,0,0,0.25)', whiteSpace: 'nowrap'}}>{label}</div>
     </div>
+    </V>
   );
 };
 
@@ -193,14 +196,16 @@ export const BigEnvelope: React.FC<{f: number; x: number; y: number; s?: number;
 );
 
 /** Рамка «комикс-панели» (div) */
-export const Panel: React.FC<{f: number; at: number; x: number; y: number; w: number; h: number; rot?: number; children: React.ReactNode; out?: number}> = ({f, at, x, y, w, h, rot = 0, children, out = 1e9}) => {
+export const Panel: React.FC<{f: number; at: number; x: number; y: number; w: number; h: number; rot?: number; children: React.ReactNode; out?: number; vk?: number}> = ({f, at, x, y, w, h, rot = 0, children, out = 1e9, vk = 0.78}) => {
   if (f < at || f > out) return null;
   const a = ramp(f, at, at + 14, back);
   const o = 1 - ramp(f, out - 10, out);
   return (
+    <V x={x} w={w} k={vk}>
     <div style={{position: 'absolute', left: x, top: y, width: w, height: h, transform: `rotate(${rot}deg) scale(${0.6 + 0.4 * a})`, opacity: Math.min(clamp(a * 2), o), border: '10px solid #FFFFFF', borderRadius: 8, boxShadow: '0 18px 40px rgba(0,0,0,0.45)', overflow: 'hidden', background: '#222'}}>
       {children}
     </div>
+    </V>
   );
 };
 
@@ -209,8 +214,10 @@ export const Caption: React.FC<{f: number; at: number; text: string; x: number; 
   if (f < at) return null;
   const a = ramp(f, at, at + 12, easeOut);
   return (
+    <V x={x} w={text.length * size * 0.5 + 40}>
     <div style={{position: 'absolute', left: x, top: y, transform: `rotate(${rot}deg) translateY(${(1 - a) * 20}px)`, opacity: a, background: '#FFE14D', color: '#1A1A1A', fontFamily: HAND, fontWeight: 700, fontSize: size, padding: '2px 16px 6px', borderRadius: 6, boxShadow: '0 6px 0 rgba(0,0,0,0.25)'}}>
       {text}
     </div>
+    </V>
   );
 };

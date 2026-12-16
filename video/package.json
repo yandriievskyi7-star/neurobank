@@ -13,7 +13,8 @@
     "build:2": "bash tools/build_part.sh 2",
     "build:3": "bash tools/build_part.sh 3",
     "build": "npm run timeline && npm run build:1 && npm run build:2 && npm run build:3",
-    "episodes": "python3 tools/episodes.py audio && python3 tools/build_episodes.py && python3 tools/srt.py episodes"
+    "episodes": "python3 tools/episodes.py audio && python3 tools/build_episodes.py && python3 tools/srt.py episodes",
+    "shorts": "python3 tools/build_shorts.py"
   },
   "dependencies": {
     "@fontsource/caveat": "^5.3.1",

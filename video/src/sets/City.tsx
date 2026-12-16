@@ -1,4 +1,5 @@
 import React from 'react';
+import {V, V0, V1, VERT} from '../vert';
 import {clamp, ramp, rnd} from '../anim';
 import {Person, Look, shade} from '../components/Person';
 import {CrookedSun} from '../components/Text';
@@ -106,7 +107,7 @@ export const TVStudio: React.FC<{f: number; mouth: number; hearts?: number; chil
     <Person id="tv-den" kind="adultM" look={LOOKS.den24} x={800} y={1820} s={2.7} face={{mouth, smile: 0.7, lookX: 0.3, turn: 0.15, blink: Math.sin(f * 0.07) > 0.95 ? 1 : 0}} pose={{armR: 40, elbowR: -100, armL: -40, elbowL: 100}} />
     {children}
     {/* плашка */}
-    <g transform="translate(110 760)">
+    <g transform={VERT.on ? `translate(${V0 + 40} 790) scale(0.85)` : 'translate(110 760)'}>
       <rect x={0} y={0} width={980} height={86} fill="#E8590C" />
       <rect x={0} y={86} width={760} height={56} fill="#FFFFFF" />
       <text x={30} y={60} fontFamily={RUBIK} fontWeight={900} fontSize={50} fill="#FFFFFF">
@@ -116,7 +117,7 @@ export const TVStudio: React.FC<{f: number; mouth: number; hearts?: number; chil
         основатель «Соня»
       </text>
     </g>
-    <g transform="translate(1660 70)">
+    <g transform={VERT.on ? `translate(${V1 - 220} 70)` : 'translate(1660 70)'}>
       <rect x={0} y={0} width={180} height={56} rx={6} fill="#C92A2A" />
       <text x={90} y={40} textAnchor="middle" fontFamily={MONO} fontWeight={800} fontSize={30} fill="#FFFFFF">
         ● LIVE
@@ -324,9 +325,11 @@ export const Headline: React.FC<{f: number; at: number; x: number; y: number; te
   if (f < at) return null;
   const a = ramp(f, at, at + 14);
   return (
+    <V x={x} w={760} k={0.86}>
     <div style={{position: 'absolute', left: x, top: y, width: 760, transform: `rotate(${rot}deg) translateY(${(1 - a) * 40}px) scale(${0.9 + 0.1 * a})`, opacity: a, background: '#FFFFFF', borderRadius: 16, boxShadow: '0 16px 40px rgba(0,0,0,0.35)', padding: '22px 30px'}}>
       <div style={{fontFamily: MONO, fontWeight: 800, fontSize: 24, color: '#E03131', letterSpacing: 2}}>{src}</div>
       <div style={{fontFamily: RUBIK, fontWeight: 900, fontSize: 44, color: '#111', marginTop: 8, lineHeight: 1.1}}>{text}</div>
     </div>
+    </V>
   );
 };

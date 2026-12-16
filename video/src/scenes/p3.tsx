@@ -1,4 +1,5 @@
 import React from 'react';
+import {VERT, V1} from '../vert';
 import {back, clamp, easeOut, ramp, rnd, whip} from '../anim';
 import {Flash} from '../components/Overlays';
 import {Bokeh, FocusLines, Grade, Hearts, LightLeak, Rewind, Snow, Sparkles} from '../components/Fx';
@@ -518,10 +519,10 @@ const Event: React.FC<{f: number}> = ({f}) => {
             </Stage>
           </div>
           <Flashes f={f} from={tAfter} k={0.35} />
-          <Headline f={f} at={tAfter} x={110} y={90} text="«СОНЯ»: ПРАВДА О ЛЕГЕНДАРНОМ ЛИМОНАДЕ" src="НОВОСТИ · 1 ДЕНЬ НАЗАД" rot={-3} />
-          <Headline f={f} at={tRecipe} x={1030} y={150} text="НОВЫЙ РЕЦЕПТ: ЩЕПОТКА СОЛИ" src="БИЗНЕС · 3 НЕДЕЛИ" rot={2} />
-          <Headline f={f} at={tName} x={180} y={430} text="ТЕПЕРЬ ЭТО «КРИВОЕ СОЛНЦЕ»" src="РИТЕЙЛ · 1 МЕСЯЦ" rot={2} />
-          <Headline f={f} at={tBoss} x={1000} y={480} text="ГРОМОВ ПОКИДАЕТ ПОСТ ДИРЕКТОРА" src="ЭКСКЛЮЗИВ" rot={-2} />
+          <Headline f={f} at={tAfter} x={110} y={VERT.on ? 40 : 90} text="«СОНЯ»: ПРАВДА О ЛЕГЕНДАРНОМ ЛИМОНАДЕ" src="НОВОСТИ · 1 ДЕНЬ НАЗАД" rot={-3} />
+          <Headline f={f} at={tRecipe} x={1030} y={VERT.on ? 260 : 150} text="НОВЫЙ РЕЦЕПТ: ЩЕПОТКА СОЛИ" src="БИЗНЕС · 3 НЕДЕЛИ" rot={2} />
+          <Headline f={f} at={tName} x={180} y={VERT.on ? 480 : 430} text="ТЕПЕРЬ ЭТО «КРИВОЕ СОЛНЦЕ»" src="РИТЕЙЛ · 1 МЕСЯЦ" rot={2} />
+          <Headline f={f} at={tBoss} x={1000} y={VERT.on ? 700 : 480} text="ГРОМОВ ПОКИДАЕТ ПОСТ ДИРЕКТОРА" src="ЭКСКЛЮЗИВ" rot={-2} />
           {f > tName ? (
             <Full>
               <g transform={`translate(960 ${1140 - ramp(f, tName, tName + 20, back) * 200}) rotate(-6)`}>
@@ -625,7 +626,7 @@ const Final: React.FC<{f: number}> = ({f}) => {
             <Snow f={f} o={0.8} />
           </Grade>
           <div style={{position: 'absolute', inset: 0, border: '14px solid rgba(255,255,255,0.15)'}}>
-            <div style={{position: 'absolute', right: 60, top: 50, fontFamily: 'JBMono', fontWeight: 800, fontSize: 46, color: '#FFFFFF'}}>● ПОВТОР · другой ракурс</div>
+            <div style={{position: 'absolute', right: VERT.on ? 1920 - V1 + 40 : 60, top: 50, fontFamily: 'JBMono', fontWeight: 800, fontSize: VERT.on ? 38 : 46, color: '#FFFFFF'}}>● ПОВТОР · другой ракурс</div>
           </div>
           <Rewind f={f} from={tSnowball - 12} d={24} />
           {f > tDrift ? <Caption f={f} at={tDrift} text="очки из сугроба!" x={1180} y={560} size={56} /> : null}

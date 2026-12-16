@@ -1,4 +1,5 @@
 import React from 'react';
+import {VERT, V1} from '../vert';
 import {back, clamp, easeOut, ramp, whip} from '../anim';
 import {Svg} from '../components/Cam';
 import {Vignette, Flash} from '../components/Overlays';
@@ -377,7 +378,7 @@ const Boys: React.FC<{f: number}> = ({f}) => {
           </Grade>
           {replay ? (
             <div style={{position: 'absolute', inset: 0, border: '14px solid rgba(255,255,255,0.15)'}}>
-              <div style={{position: 'absolute', right: 60, top: 50, fontFamily: 'JBMono', fontWeight: 800, fontSize: 46, color: '#FFFFFF', opacity: Math.sin(f * 0.2) > -0.3 ? 1 : 0.2}}>● ПОВТОР</div>
+              <div style={{position: 'absolute', right: VERT.on ? 1920 - V1 + 40 : 60, top: 50, fontFamily: 'JBMono', fontWeight: 800, fontSize: 46, color: '#FFFFFF', opacity: Math.sin(f * 0.2) > -0.3 ? 1 : 0.2}}>● ПОВТОР</div>
             </div>
           ) : null}
           <Punch f={f} from={tMazal} to={tIlya} text="МИМО!" x={1250} y={330} size={150} color="#FF4D4D" rot={-8} />
@@ -492,7 +493,7 @@ const Summer: React.FC<{f: number}> = ({f}) => {
             </g>
           </Svg>
         </div>
-        <Panel f={f} at={tHelp} x={70} y={70} w={560} h={430} rot={-3}>
+        <Panel f={f} at={tHelp} x={70} y={70} w={560} h={430} rot={-3} vk={0.68}>
           <MiniSvg vb={`${BENCH_L - 160} ${BSEAT - 260} 320 245`}>
             <YardBack f={f} mode="summer" />
             <P id="sp-d" kind="teenM" look={LOOKS.den14} x={BENCH_L} y={BSEAT} s={YS} f={f} sit seed={7} pose={{armL: -40, elbowL: 30, armR: 40, elbowR: -30}}
@@ -500,7 +501,7 @@ const Summer: React.FC<{f: number}> = ({f}) => {
           </MiniSvg>
         </Panel>
         <Caption f={f} at={tHelp + 20} text="загадочно улыбался" x={120} y={470} size={42} />
-        <Panel f={f} at={tBike} x={680} y={60} w={560} h={430} rot={2}>
+        <Panel f={f} at={tBike} x={680} y={60} w={560} h={430} rot={2} vk={0.68}>
           <MiniSvg vb="440 690 300 225">
             <YardBack f={f} mode="summer" />
             <Bike x={500} y={G} s={0.42} spin={f * 4} />
@@ -509,7 +510,7 @@ const Summer: React.FC<{f: number}> = ({f}) => {
           </MiniSvg>
         </Panel>
         <Caption f={f} at={tBike + 20} text="чинил велик" x={760} y={460} size={42} />
-        <Panel f={f} at={tBags} x={1290} y={80} w={560} h={430} rot={-2}>
+        <Panel f={f} at={tBags} x={1290} y={80} w={560} h={430} rot={-2} vk={0.68}>
           <MiniSvg vb="1180 650 360 300">
             <YardBack f={f} mode="summer" />
             <P id="sp-i2" kind="teenM" look={LOOKS.ilya14} x={1320} y={G} s={YS} f={f} seed={5} pose={{...walkPose(f * 0.25, 12), armL: -6, armR: 6, elbowL: 0, elbowR: 0}} hold="bag" hold2="bag"

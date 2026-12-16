@@ -1,4 +1,5 @@
 import React from 'react';
+import {V, VERT} from '../vert';
 import {back, clamp, easeOut, ramp} from '../anim';
 import {DISPLAY, HAND, MONO, RUBIK, SANS} from '../fonts';
 
@@ -30,6 +31,7 @@ export const TitleCard: React.FC<{f: number; from: number; to: number; part: num
   const letters = title.split('');
   return (
     <div style={{position: 'absolute', inset: 0, background: `rgba(8,6,10,${0.72 * Math.min(a, out)})`, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', opacity: out}}>
+      <div style={{display: 'flex', flexDirection: 'column', alignItems: 'center', transform: `scale(${VERT.on ? Math.min(1, 860 / (title.length * (title.length > 14 ? 118 : 150) * 0.66)) : 1})`}}>
       <div style={{fontFamily: MONO, fontWeight: 800, fontSize: 30, letterSpacing: 12, color: '#FFD43B', opacity: a, marginBottom: 18}}>ЧАСТЬ {part}</div>
       <div style={{fontFamily: RUBIK, fontWeight: 900, fontSize: title.length > 14 ? 118 : 150, color: '#FFFFFF', transform: `scale(${sc})`, letterSpacing: 2, textShadow: '0 10px 0 #E0882A, 0 18px 40px rgba(0,0,0,0.6)'}}>
         {letters.map((ch, i) => {
@@ -44,6 +46,7 @@ export const TitleCard: React.FC<{f: number; from: number; to: number; part: num
       <svg width={220} height={220} style={{marginTop: 10, opacity: a}}>
         <CrookedSun x={110} y={110} r={62} spin={Math.sin(f * 0.05) * 6} />
       </svg>
+      </div>
     </div>
   );
 };
@@ -57,10 +60,12 @@ export const NameCard: React.FC<{f: number; from: number; to: number; name: stri
   const out = 1 - ramp(f, to - 10, to);
   const dx = (1 - a) * (side === 'L' ? -260 : 260);
   return (
+    <V x={x} w={560}>
     <div style={{position: 'absolute', left: x, top: y, transform: `translateX(${dx}px) rotate(${side === 'L' ? -3 : 3}deg)`, opacity: Math.min(1, a * 1.4) * out}}>
       <div style={{background: color, color: '#FFFFFF', fontFamily: RUBIK, fontWeight: 900, fontSize: 64, padding: '6px 26px 10px', borderRadius: 10, boxShadow: '0 10px 0 rgba(0,0,0,0.25)', display: 'inline-block'}}>{name}</div>
       <div style={{fontFamily: HAND, fontWeight: 700, fontSize: 46, color: '#FFFFFF', marginTop: 10, marginLeft: 8, textShadow: '0 3px 0 rgba(0,0,0,0.7), 0 0 12px rgba(0,0,0,0.7)', maxWidth: 620, lineHeight: 1.05}}>{sub}</div>
     </div>
+    </V>
   );
 };
 
@@ -79,9 +84,11 @@ export const Callout: React.FC<{f: number; from: number; to: number; x: number; 
         <ellipse cx={x} cy={y} rx={r * 1.15} ry={r} fill="none" stroke={color} strokeWidth={9} strokeLinecap="round" strokeDasharray={per} strokeDashoffset={per * (1 - draw)} transform={`rotate(-12 ${x} ${y})`} />
         <path d={`M ${tx + (x > tx ? 160 : -10)} ${ty + 40} Q ${(x + tx) / 2} ${ty - 40} ${x - (x > tx ? r * 0.9 : -r * 0.9)} ${y - r * 0.5}`} stroke={color} strokeWidth={7} fill="none" strokeLinecap="round" strokeDasharray={900} strokeDashoffset={900 * (1 - draw)} />
       </svg>
+      <V x={tx} w={text.length * 34}>
       <div style={{position: 'absolute', left: tx, top: ty, transform: `scale(${0.6 + 0.4 * txtA}) rotate(-4deg)`, transformOrigin: '0 50%', opacity: Math.min(1, txtA * 1.5), fontFamily: HAND, fontWeight: 700, fontSize: 70, color: '#FFFFFF', textShadow: `0 4px 0 ${color}, 0 0 16px rgba(0,0,0,0.6)`}}>
         {text}
       </div>
+      </V>
     </div>
   );
 };
@@ -92,10 +99,12 @@ export const Stamp: React.FC<{f: number; from: number; to: number; text: string;
   const a = ramp(f, from, from + 12, easeOut);
   const out = 1 - ramp(f, to - 10, to);
   return (
+    <V x={x} w={Math.max(text.length, (sub ?? '').length * 0.6) * 30 + 60}>
     <div style={{position: 'absolute', left: x, top: y, opacity: Math.min(a, out), transform: `translateY(${(1 - a) * -20}px)`}}>
       <div style={{fontFamily: MONO, fontWeight: 800, fontSize: 40, color: '#FFFFFF', background: 'rgba(10,10,14,0.65)', padding: '8px 18px', borderLeft: '8px solid #FFD43B', letterSpacing: 4}}>{text}</div>
       {sub ? <div style={{fontFamily: SANS, fontWeight: 700, fontSize: 26, color: '#FFE9A8', marginTop: 8, marginLeft: 4, textShadow: '0 2px 8px #000'}}>{sub}</div> : null}
     </div>
+    </V>
   );
 };
 
@@ -107,6 +116,7 @@ export const EndCard: React.FC<{f: number; from: number; next?: number; final?: 
   const pulse = 1 + 0.03 * Math.sin((f - from) * 0.12);
   return (
     <div style={{position: 'absolute', inset: 0, background: `rgba(6,5,8,${0.82 * a})`, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center'}}>
+      <div style={{display: 'flex', flexDirection: 'column', alignItems: 'center', transform: `scale(${VERT.on ? 0.78 : 1})`}}>
       <div style={{fontFamily: MONO, fontWeight: 800, fontSize: 30, letterSpacing: 10, color: '#FFD43B', opacity: a}}>ЧУЖОЙ ЛИМОНАД</div>
       <div style={{fontFamily: RUBIK, fontWeight: 900, fontSize: 132, color: '#FFFFFF', marginTop: 16, transform: `scale(${(0.7 + 0.3 * t) * pulse})`, opacity: t, textShadow: '0 10px 0 #E0882A, 0 0 40px rgba(255,180,60,0.4)'}}>
         {final ? 'КОНЕЦ' : 'ПРОДОЛЖЕНИЕ'}
@@ -117,6 +127,7 @@ export const EndCard: React.FC<{f: number; from: number; next?: number; final?: 
         </div>
       ) : null}
       {final ? <div style={{marginTop: 24, fontFamily: HAND, fontWeight: 700, fontSize: 56, color: '#FFE9A8', opacity: ramp(f, from + 30, from + 50)}}>…или нет?</div> : null}
+      </div>
     </div>
   );
 };
@@ -129,8 +140,10 @@ export const Punch: React.FC<{f: number; from: number; to: number; text: string;
   const a = ramp(f, from, from + 10, back);
   const out = 1 - ramp(f, to - 8, to);
   return (
+    <V x={x - (text.length * size * 0.33)} w={text.length * size * 0.66}>
     <div style={{position: 'absolute', left: x, top: y, transform: `translate(-50%,-50%) scale(${0.4 + 0.6 * a}) rotate(${rot}deg)`, opacity: Math.min(1, a * 2) * out, fontFamily: font, fontWeight: 900, fontSize: size, color, whiteSpace: 'nowrap', textShadow: '0 6px 0 rgba(0,0,0,0.55), 0 0 20px rgba(0,0,0,0.5)'}}>
       {text}
     </div>
+    </V>
   );
 };

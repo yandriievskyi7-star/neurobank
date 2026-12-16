@@ -6,22 +6,26 @@ import {ramp, easeOut, back, clamp} from './anim';
 import {EndCard, CrookedSun} from './components/Text';
 import {Grain, Vignette} from './components/Overlays';
 import {RUBIK, MONO, HAND} from './fonts';
+import {VERT} from './vert';
 
 type Piece = {kind: 'clip' | 'card' | 'end'; at: number; role?: string; part?: number; from?: number; to?: number; len?: number; frame?: number};
 export type Ep = {n: number; title: string; frames: number; pieces: Piece[]};
 export const EPISODES = EPS as Ep[];
 
 /** Карточка «ЧАСТЬ N» между тизером и серией (1 секунда) */
-export const EpCard: React.FC<{f: number; n: number; title: string; len?: number}> = ({f, n, title, len = 60}) => {
+export const EpCard: React.FC<{f: number; n: number; title: string; len?: number; w?: number; h?: number}> = ({f, n, title, len = 60, w = 1920, h = 1080}) => {
+  const cx = w / 2;
+  const cy = h * 0.435;
   const a = ramp(f, 0, 10, easeOut);
   const out = 1 - ramp(f, len - 10, len);
   const sc = 0.8 + 0.2 * back(clamp(f / 16));
   return (
     <AbsoluteFill style={{background: 'radial-gradient(ellipse at 50% 45%, #2A1A10 0%, #0A0708 75%)', alignItems: 'center', justifyContent: 'center', opacity: out}}>
-      <svg width={1920} height={1080} style={{position: 'absolute', inset: 0, opacity: 0.35 * a}}>
+      <svg width={w} height={h} style={{position: 'absolute', inset: 0, opacity: 0.35 * a}}>
         {Array.from({length: 16}).map((_, i) => {
           const ang = (i / 16) * Math.PI * 2 + f * 0.01;
-          return <path key={i} d={`M 960 470 L ${960 + Math.cos(ang - 0.08) * 1400} ${470 + Math.sin(ang - 0.08) * 1400} L ${960 + Math.cos(ang + 0.08) * 1400} ${470 + Math.sin(ang + 0.08) * 1400} Z`} fill="#E0882A" />;
+          const R = Math.hypot(w, h);
+          return <path key={i} d={`M ${cx} ${cy} L ${cx + Math.cos(ang - 0.08) * R} ${cy + Math.sin(ang - 0.08) * R} L ${cx + Math.cos(ang + 0.08) * R} ${cy + Math.sin(ang + 0.08) * R} Z`} fill="#E0882A" />;
         })}
       </svg>
       <svg width={200} height={200} style={{opacity: a, transform: `scale(${sc})`}}>
@@ -44,7 +48,7 @@ export const EpEnd: React.FC<{f: number; part: number; frame: number; next: numb
 );
 
 /** Метка тизера: «В ЭТОЙ ЧАСТИ» в углу */
-const TeaserTag: React.FC<{f: number}> = ({f}) => (
+export const TeaserTag: React.FC<{f: number}> = ({f}) => (
   <div style={{position: 'absolute', left: 60, top: 50, fontFamily: MONO, fontWeight: 800, fontSize: 30, letterSpacing: 4, color: '#0A0A0E', background: '#FFD43B', padding: '8px 18px', borderRadius: 10, opacity: ramp(f, 0, 8)}}>
     ▶ В ЭТОЙ ЧАСТИ
   </div>
@@ -63,5 +67,8 @@ export const EpisodeFrame: React.FC<{ep: Ep; f: number; only?: 'card' | 'end'}> 
   );
 };
 
-export const Episode: React.FC<{n: number}> = ({n}) => <EpisodeFrame ep={EPISODES[n - 1]} f={useCurrentFrame()} />;
+export const Episode: React.FC<{n: number}> = ({n}) => {
+  VERT.on = false;
+  return <EpisodeFrame ep={EPISODES[n - 1]} f={useCurrentFrame()} />;
+};
 
