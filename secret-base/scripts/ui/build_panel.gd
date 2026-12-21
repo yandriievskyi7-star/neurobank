@@ -84,7 +84,7 @@ func _card(id: String) -> Dictionary:
 
 
 func refresh(sim: Simulation, selected: String) -> void:
-	_scroll.custom_minimum_size.y = minf(_list.get_combined_minimum_size().y, get_viewport_rect().size.y - 200.0)
+	_scroll.custom_minimum_size.y = minf(_list.get_combined_minimum_size().y, get_viewport_rect().size.y - 252.0)
 	size.y = 0.0
 	_slots.text = Loc.t("Бригады %d из %d") % [sim.builds.size(), sim.build_slots()]
 	for id in _cards:

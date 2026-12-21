@@ -525,7 +525,7 @@ func _update_labels() -> void:
 		var l: Label3D = _labels[id]
 		var b := sim.build_of(id)
 		var lvl := sim.level_of(id)
-		var text := Loc.t(Catalog.item(id)["name"]).to_upper()
+		var text := Loc.up(Loc.t(Catalog.item(id)["name"]))
 		if not b.is_empty():
 			text += "  %d%%" % int(100.0 * b["t"] / b["dur"])
 			l.modulate = Color(1.0, 0.72, 0.35)
@@ -534,6 +534,9 @@ func _update_labels() -> void:
 		else:
 			l.modulate = Color(0.42, 0.56, 0.64)
 		l.text = text
+		if l.text != l.get_meta("fit", ""):
+			l.set_meta("fit", text)
+			Loc.fit(l, text, 1.05, (Layout.ROOMS[id] as Rect2).size.x)
 
 
 ## Разметка пустой площадки: уголки и подпись на земле.
@@ -550,9 +553,13 @@ func _ground_mark(id: String) -> Node3D:
 	k.put(root, Vector3.ZERO, false)
 	root.position = Vector3(box.get_center().x, 0.16, box.get_center().z)
 	if id != "runway":
-		var l := Diorama.text_label((Catalog.item(id)["name"] as String).to_upper(), 1.25, Color(0.92, 0.93, 0.88, 0.8))
+		var title := Loc.up(Loc.t(Catalog.item(id)["name"]))
+		var l := Diorama.text_label(title, 1.25, Color(0.92, 0.93, 0.88, 0.8))
+		var words := Array(title.split(" "))
+		words.sort_custom(func(a: String, b: String) -> bool: return a.length() > b.length())
+		Loc.fit(l, words[0], 1.25, box.size.x - 2.2)
 		l.width = (box.size.x - 2.0) / l.pixel_size
-		l.autowrap_mode = TextServer.AUTOWRAP_WORD
+		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		l.rotation_degrees.x = -90
 		l.position.y = 0.05
 		root.add_child(l)

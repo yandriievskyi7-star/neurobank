@@ -118,5 +118,5 @@ func _refresh_banner(sim: Simulation) -> void:
 	for k in Intel.EVENTS[ev["type"]]["weights"]:
 		var v: float = sim.intel._lift_visible(sim) if k == "lift" else sim.intel.evidence[k]
 		if v > 0.08:
-			hits.append(Loc.t(Intel.INFO[k]["name"]).to_lower())
+			hits.append(Loc.low(Loc.t(Intel.INFO[k]["name"])))
 	_banner_sub.text = Loc.t("Сейчас увидят: ") + ", ".join(hits) if not hits.is_empty() else "Сейчас смотреть не на что"

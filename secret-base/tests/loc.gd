@@ -1,5 +1,6 @@
 extends SceneTree
-## Английская версия без русских хвостов: godot --headless --path . -s res://tests/loc.gd
+## Все языки: полнота перевода, подстановки, знаки в шрифтах, вёрстка интерфейса.
+## godot --headless --path . -s res://tests/loc.gd
 
 var _bad := {}
 var _re := RegEx.create_from_string("[А-Яа-яЁё]")
@@ -32,13 +33,15 @@ func _run() -> void:
 	main.world.sync()
 	main.hud.screens.show_start()
 	_scan(main, "старт")
-	var bot = load("res://tests/bot.gd")
+	# Партия идёт с постоянной сменой языка: журнал и карточки обязаны переводиться на лету.
+	var play := Loc.LANGS.keys().filter(func(c: String) -> bool: return c not in ["ru", "uk"])
 	for seed_n in 3:
 		var s := Simulation.new(seed_n)
 		main.start_with(s)
 		for i in 9000:
 			s.advance(0.2)
 			if i % 40 == 0 and not s.over:
+				Loc.setup(play[(i / 40) % play.size()])
 				for id in Catalog.ORDER:
 					if s.block_reason(id) == "" and s.builds.is_empty():
 						s.start_build(id)
@@ -69,24 +72,90 @@ func _run() -> void:
 	_scan(main, "слоты")
 	# Каждый шаблон журнала и каталога обязан иметь перевод с теми же подстановками.
 	var ph := RegEx.create_from_string("%[0-9.]*[a-z%]")
-	for k: String in Loc.EN:
-		var a := ph.search_all(k).map(func(m: RegExMatch) -> String: return m.get_string())
-		var b := ph.search_all(Loc.EN[k]).map(func(m: RegExMatch) -> String: return m.get_string())
-		if "%s" in k or "%d" in k or "%." in k:
-			if a != b:
-				_bad[k] = "подстановки"
+	var found := func(x: String) -> Array: return ph.search_all(x).map(func(m: RegExMatch) -> String: return m.get_string())
+	for code: String in Loc.LANGS:
+		Loc.setup(code)
+		var table: Dictionary = Loc._tables[code]
+		for k: String in Loc.EN:
+			if not table.has(k) or str(table[k]).strip_edges() == "":
+				_bad[code + ": " + k] = "нет строки"
+				continue
+			var v: String = table[k]
+			if ("%s" in k or "%d" in k or "%." in k) and found.call(k) != found.call(v):
+				_bad[code + ": " + k] = "подстановки"
+			if str(main.atr(k)) != v or Loc.t(k) != v:
+				_bad[code + ": " + k] = "показан другой текст"
+			if Loc.t(v) != v:
+				_bad[code + ": " + v] = "повторный перевод меняет текст"
+			for c in v + Loc.up(v) + Loc.low(v) + str(Loc.LANGS[code]):
+				var u := (c as String).unicode_at(0)
+				if u > 32 and not Loc._fonts.any(func(f: Font) -> bool: return f.has_char(u) or f.fallbacks.any(func(g: Font) -> bool: return g.has_char(u))):
+					_bad["%s: %s в «%s»" % [code, c, v]] = "нет знака в шрифте"
 	for f in ["simulation", "economy", "intel"]:
 		var src := FileAccess.get_file_as_string("res://scripts/sim/%s.gd" % f)
 		for m in RegEx.create_from_string("log_event\\(\"\\w+\", \"([^\"]+)\"").search_all(src):
 			if not Loc.EN.has(m.get_string(1)):
 				_bad[m.get_string(1)] = "журнал"
-	Loc.setup("ru")
-	for k: String in Loc.EN:
-		if str(main.atr(k)) != k:
-			_bad[k] = "русский подменён"
+	await _layout(main)
 	for k in _bad:
 		print("НЕТ ПЕРЕВОДА (%s): %s" % [_bad[k], (k as String).replace("\n", " | ").left(160)])
 	print("ИТОГ: ", "все проверки прошли" if _bad.is_empty() else "без перевода %d" % _bad.size())
 	main.queue_free()
 	await process_frame
 	quit(0 if _bad.is_empty() else 1)
+
+
+## Панели на 1600x900 не вылезают за экран и не налезают друг на друга.
+func _layout(main: Node) -> void:
+	root.size = Vector2i(1600, 900)
+	var s := Simulation.new(3)
+	for id in Bench.LEVELS:
+		s.levels[id] = mini(1, Bench.LEVELS[id])
+	s.levels["runway"] = 1
+	s.economy.money = 90.0
+	main.start_with(s)
+	s.intel.event = {"type": "inspection", "phase": "active", "t": 9.0, "dur": 18.0, "acc": {}}
+	for k in s.intel.evidence:
+		s.intel.evidence[k] = 0.5
+	for code: String in Loc.LANGS:
+		Loc.setup(code)
+		main.world.sync()
+		for g: String in ["legal", "cover", "base"]:
+			main.hud.build.show_group(g)
+			main.hud.refresh(s, "garage", 1)
+			for i in 3:
+				await process_frame
+			main.hud.refresh(s, "garage", 1)
+			await process_frame
+			var h: Node = main.hud
+			var rects := {"верх": h.top, "низ": h.bottom, "стройка": h.build, "справа": h.side, "событие": h._banner}
+			_check_rects(rects, code + "/" + g)
+		for screen: String in ["start", "pause", "language", "slots", "end"]:
+			match screen:
+				"start": main.hud.screens.show_start()
+				"pause": main.hud.screens.show_pause(1)
+				"language": main.hud.screens.show_languages("start")
+				"slots": main.hud.screens.show_slots(false, "start")
+				"end":
+					s.intel.by_cause = {"spoil": 41.0, "traffic": 27.0, "heat": 19.0, "lift": 8.0}
+					main.hud.screens.show_end(s)
+			for i in 3:
+				await process_frame
+			_check_rects({"экран": main.hud.screens._panel}, code + "/" + screen)
+		main.hud.screens.close()
+
+
+func _check_rects(rects: Dictionary, where: String) -> void:
+	var view := Rect2(-1, -1, 1602, 902)
+	for a in rects:
+		var ra: Rect2 = rects[a].get_global_rect()
+		if not view.encloses(ra):
+			_bad["%s: %s %s" % [where, a, ra]] = "вне экрана"
+		for b in rects:
+			if a < b and ra.grow(-1).intersects((rects[b] as Control).get_global_rect().grow(-1)):
+				_bad["%s: %s и %s" % [where, a, b]] = "панели налезают"
+		for l: Label in (rects[a] as Node).find_children("*", "Label", true, false):
+			if l.is_visible_in_tree() and l.clip_text:
+				var w := l.get_theme_font("font").get_string_size(str(l.atr(l.text)), HORIZONTAL_ALIGNMENT_LEFT, -1, l.get_theme_font_size("font_size")).x
+				if w > l.size.x + 1.0:
+					_bad["%s: «%s» %d > %d" % [where, l.atr(l.text), w, l.size.x]] = "обрезан текст"

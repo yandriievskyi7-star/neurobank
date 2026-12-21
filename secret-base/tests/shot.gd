@@ -1,6 +1,6 @@
 extends SceneTree
 ## Снимки сцены для проверки: godot --path . -s res://tests/shot.gd -- <папка> <сценарий>...
-## Сценарии: start, mid, full, surface, smoke, lift, adit, room, scan, snow, drone, plane, lose, win, menu, pause.
+## Сценарии: start, mid, full, surface, smoke, lift, adit, room, scan, snow, drone, plane, lose, win, menu, pause, langs. Язык через @: mid@de.
 
 const LEVELS_MID := {"sto": 1, "crusher": 1, "camo": 1, "warehouse": 1, "barracks": 1, "generator": 1, "garage": 1}
 const LEVELS_FULL := {
@@ -19,11 +19,14 @@ func _initialize() -> void:
 
 
 func _run() -> void:
-	for name: String in _list:
+	for item: String in _list:
+		# «mid@de» — сценарий на нужном языке.
+		var name := item.get_slice("@", 0)
+		var code := item.get_slice("@", 1) if "@" in item else "ru"
 		var main: Node = load("res://scenes/main.tscn").instantiate()
 		root.add_child(main)
 		await process_frame
-		Loc.setup("en" if OS.get_environment("SHOT_LANG") == "en" else "ru")
+		Loc.setup(code)
 		main._auto = false
 		main.set_quality(1)
 		_setup(main, name)
@@ -32,14 +35,17 @@ func _run() -> void:
 		if name == "plane":
 			main.sim.runway_time = 13.0
 		await process_frame
-		root.get_texture().get_image().save_png("%s/%s.png" % [_out, name])
-		print("снимок ", name)
+		root.get_texture().get_image().save_png("%s/%s.png" % [_out, item])
+		print("снимок ", item)
 		main.queue_free()
 		await process_frame
 	quit()
 
 
 func _setup(main: Node, name: String) -> void:
+	if name == "langs":
+		main.hud.screens.show_languages("start")
+		return
 	if name == "menu":
 		main.hud.screens.show_start()
 		return

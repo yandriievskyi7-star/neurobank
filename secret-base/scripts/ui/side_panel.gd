@@ -121,7 +121,7 @@ func refresh(sim: Simulation, selected: String) -> void:
 		UiKit.tint(_ev[k]["bar"], UiKit.heat_color(v))
 		_ev[k]["val"].text = "%d%%" % roundi(v * 100)
 		_ev[k]["fix"].visible = v > 0.12
-		_ev[k]["fix"].text = Loc.t("Поможет: ") + Loc.t(Intel.INFO[k]["fix"]).to_lower()
+		_ev[k]["fix"].text = Loc.t("Поможет: ") + Loc.low(Loc.t(Intel.INFO[k]["fix"]))
 	var tr := sim.traffic
 	_stats.text = Loc.t("Въехало %d, выехало %d. Перекос %.0f при допуске %.0f\nОтвал %.0f т при допуске %.0f т\nЭнергия %.0f из %.0f МВт") % [
 		tr.trucks_in, tr.trucks_out, tr.imbalance(), tr.tolerance(sim),
@@ -132,7 +132,7 @@ func refresh(sim: Simulation, selected: String) -> void:
 
 ## Панель по высоте содержимого, но не выше экрана.
 func _fit() -> void:
-	var room := get_viewport_rect().size.y - 200.0 - (_card.get_combined_minimum_size().y if _card.visible else 0.0)
+	var room := get_viewport_rect().size.y - 252.0 - (_card.get_combined_minimum_size().y if _card.visible else 0.0)
 	for p in _pages:
 		var want := 460.0 if p == _log else (p.get_child(0) as Control).get_combined_minimum_size().y
 		p.custom_minimum_size.y = minf(want, room)

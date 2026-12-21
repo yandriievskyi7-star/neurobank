@@ -171,7 +171,9 @@ func _on_finished(win: bool) -> void:
 
 func open_menu() -> void:
 	if hud.screens.visible:
-		if hud.screens.kind in ["pause", "slots"] and not sim.over:
+		if hud.screens.kind in ["slots", "language"]:
+			hud.screens.go_back()
+		elif hud.screens.kind == "pause" and not sim.over:
 			_resume()
 		return
 	if sim.over:
@@ -293,10 +295,7 @@ func set_language(code: String) -> void:
 	_write_setting("language", code)
 	world.sync()
 	hud.refresh(sim, selected, speed_index)
-	if hud.screens.kind == "start":
-		hud.screens.show_start()
-	elif hud.screens.kind == "pause":
-		hud.screens.show_pause(quality)
+	hud.screens.go_back()
 
 
 func _set_bus(bus: String, on: bool) -> void:

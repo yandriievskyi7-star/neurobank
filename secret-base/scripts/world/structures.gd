@@ -44,6 +44,9 @@ static func shutter(k: Kit, c: Vector3, w: float, h: float, mat: String) -> void
 
 static func sign_text(root: Node3D, text: String, pos: Vector3, h: float, c := Color(0.95, 0.95, 0.92)) -> void:
 	var l := Diorama.text_label(text, h, c)
+	# Вывески рассчитаны на русский текст, короткие слова могут занять чуть больше.
+	var room := l.font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, l.font_size).x * h / l.font_size
+	Loc.fit(l, Loc.t(text), h, maxf(room, h * 4.6))
 	l.position = pos
 	root.add_child(l)
 
