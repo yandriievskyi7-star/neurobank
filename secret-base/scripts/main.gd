@@ -47,6 +47,14 @@ func _ready() -> void:
 	start_with(Simulation.new())
 	hud.set_playing(false)
 	s.show_start()
+	var bench := Bench.requested()
+	if not bench.is_empty():
+		var b := Bench.new()
+		b.main = self
+		b.folder = bench[0]
+		if bench.size() > 1:
+			b.frames = maxi(1, bench[1].to_int())
+		add_child(b)
 
 
 func start_with(s: Simulation) -> void:
