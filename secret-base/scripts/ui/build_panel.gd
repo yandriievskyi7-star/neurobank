@@ -1,0 +1,118 @@
+class_name BuildPanel
+extends PanelContainer
+## Левое меню: объекты по группам, цена, время, причина отказа.
+
+signal picked(id: String)
+signal build_pressed(id: String)
+
+var _tabs: Array[Button]
+var _group := "legal"
+var _cards := {}
+var _list: VBoxContainer
+var _scroll: ScrollContainer
+var _slots: Label
+
+
+func _ready() -> void:
+	custom_minimum_size.x = 306
+	var col := VBoxContainer.new()
+	add_child(col)
+	var head := HBoxContainer.new()
+	col.add_child(head)
+	var t := UiKit.label("Стройка", 16, UiKit.INK, true)
+	t.size_flags_horizontal = SIZE_EXPAND_FILL
+	head.add_child(t)
+	_slots = UiKit.label("", 12, UiKit.DIM)
+	head.add_child(_slots)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 4)
+	col.add_child(row)
+	var ids := ["legal", "cover", "base"]
+	_tabs = UiKit.toggle_group(["Бизнес", "Прикрытие", "Залы"], func(i: int) -> void: show_group(ids[i]))
+	for b in _tabs:
+		b.size_flags_horizontal = SIZE_EXPAND_FILL
+		row.add_child(b)
+	var sc := ScrollContainer.new()
+	_scroll = sc
+	sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	col.add_child(sc)
+	_list = VBoxContainer.new()
+	_list.size_flags_horizontal = SIZE_EXPAND_FILL
+	_list.add_theme_constant_override("separation", 6)
+	sc.add_child(_list)
+	for id in Catalog.ORDER:
+		_cards[id] = _card(id)
+	show_group("legal")
+
+
+func show_group(g: String) -> void:
+	_group = g
+	UiKit.mark(_tabs, ["legal", "cover", "base"].find(g))
+	for id in _cards:
+		_cards[id]["root"].visible = Catalog.item(id)["group"] == g
+
+
+func _card(id: String) -> Dictionary:
+	var root := PanelContainer.new()
+	root.mouse_filter = MOUSE_FILTER_PASS
+	root.mouse_default_cursor_shape = CURSOR_POINTING_HAND
+	_list.add_child(root)
+	var col := VBoxContainer.new()
+	col.add_theme_constant_override("separation", 5)
+	col.mouse_filter = MOUSE_FILTER_IGNORE
+	root.add_child(col)
+	var head := HBoxContainer.new()
+	head.mouse_filter = MOUSE_FILTER_IGNORE
+	col.add_child(head)
+	var name_l := UiKit.label(Catalog.item(id)["name"], 14, UiKit.INK, true)
+	name_l.size_flags_horizontal = SIZE_EXPAND_FILL
+	name_l.clip_text = true
+	name_l.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	head.add_child(name_l)
+	var lvl := UiKit.label("", 12, UiKit.DIM)
+	head.add_child(lvl)
+	var info := UiKit.para("", 12)
+	col.add_child(info)
+	var pb := UiKit.bar(5)
+	col.add_child(pb)
+	var b := UiKit.button("", func() -> void: build_pressed.emit(id))
+	col.add_child(b)
+	root.gui_input.connect(func(e: InputEvent) -> void:
+		if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT:
+			picked.emit(id))
+	return {"root": root, "lvl": lvl, "info": info, "bar": pb, "btn": b, "sel": null}
+
+
+func refresh(sim: Simulation, selected: String) -> void:
+	_scroll.custom_minimum_size.y = minf(_list.get_combined_minimum_size().y, get_viewport_rect().size.y - 200.0)
+	size.y = 0.0
+	_slots.text = "Бригады %d из %d" % [sim.builds.size(), sim.build_slots()]
+	for id in _cards:
+		var c: Dictionary = _cards[id]
+		if not c["root"].visible:
+			continue
+		if c["sel"] != (id == selected):
+			c["sel"] = id == selected
+			c["root"].add_theme_stylebox_override("panel", UiKit.style(UiKit.RAISED if c["sel"] else Color(1, 1, 1, 0.035), UiKit.AMBER if c["sel"] else UiKit.LINE, 10))
+		var lv := sim.level_of(id)
+		var mx := Catalog.max_level(id)
+		c["lvl"].text = "%d / %d" % [lv, mx]
+		var b := sim.build_of(id)
+		c["bar"].visible = not b.is_empty()
+		c["btn"].visible = b.is_empty() and lv < mx
+		if not b.is_empty():
+			c["bar"].value = b["t"] / b["dur"]
+			var stopped: bool = sim.quiet and Catalog.item(id)["hidden"]
+			c["info"].text = "Стоит: режим тишины" if stopped else "Осталось %d с" % ceili((b["dur"] - b["t"]) / sim.build_speed())
+		elif lv >= mx:
+			c["info"].text = "Построено полностью"
+		else:
+			var next := Catalog.level(id, lv + 1)
+			c["info"].text = next["effect"]
+			var why := sim.block_reason(id)
+			c["btn"].disabled = why != ""
+			var price := "%d тыс. ₽, %d с" % [next["cost"], next["time"]]
+			c["btn"].text = ("Построить: " if lv == 0 else "Улучшить: ") + price
+			c["btn"].tooltip_text = why
+			if why != "" and why != "Не хватает денег":
+				c["btn"].text = why

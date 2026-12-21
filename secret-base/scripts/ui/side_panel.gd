@@ -1,0 +1,222 @@
+class_name SidePanel
+extends PanelContainer
+## Правая колонка: выбранный объект, улики, контракты, журнал.
+
+signal accept_pressed(id: int)
+signal build_pressed(id: String)
+signal focus_pressed(id: String)
+
+var _card: VBoxContainer
+var _name: Label
+var _desc: Label
+var _now: Label
+var _btn: Button
+var _tabs: Array[Button]
+var _pages: Array[Control] = []
+var _ev := {}
+var _stats: Label
+var _offers: VBoxContainer
+var _offers_key := ""
+var _active_rows := {}
+var _log: RichTextLabel
+var _log_key := ""
+var _selected := ""
+
+
+func _ready() -> void:
+	custom_minimum_size.x = 318
+	var col := VBoxContainer.new()
+	add_child(col)
+	_card = VBoxContainer.new()
+	_card.add_theme_constant_override("separation", 6)
+	col.add_child(_card)
+	_name = UiKit.label("", 16, UiKit.INK, true)
+	_card.add_child(_name)
+	_desc = UiKit.para("")
+	_card.add_child(_desc)
+	_now = UiKit.para("", 12, UiKit.INFO)
+	_card.add_child(_now)
+	var row := HBoxContainer.new()
+	_card.add_child(row)
+	_btn = UiKit.button("", func() -> void: build_pressed.emit(_selected))
+	_btn.size_flags_horizontal = SIZE_EXPAND_FILL
+	row.add_child(_btn)
+	row.add_child(UiKit.button("Показать", func() -> void: focus_pressed.emit(_selected)))
+	_card.add_child(HSeparator.new())
+
+	var tabs := HBoxContainer.new()
+	tabs.add_theme_constant_override("separation", 4)
+	col.add_child(tabs)
+	_tabs = UiKit.toggle_group(["Улики", "Контракты", "Журнал"], show_page)
+	for b in _tabs:
+		b.size_flags_horizontal = SIZE_EXPAND_FILL
+		tabs.add_child(b)
+	_pages = [_evidence_page(), _contracts_page(), _log_page()]
+	for p in _pages:
+		col.add_child(p)
+	show_page(0)
+
+
+func show_page(i: int) -> void:
+	UiKit.mark(_tabs, i)
+	for k in _pages.size():
+		_pages[k].visible = k == i
+
+
+func _scroll(child: Control) -> ScrollContainer:
+	var s := ScrollContainer.new()
+	s.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	child.size_flags_horizontal = SIZE_EXPAND_FILL
+	s.add_child(child)
+	return s
+
+
+func _evidence_page() -> Control:
+	var col := VBoxContainer.new()
+	for k in Intel.EVIDENCE:
+		var box := VBoxContainer.new()
+		box.add_theme_constant_override("separation", 3)
+		var head := HBoxContainer.new()
+		var n := UiKit.label(Intel.INFO[k]["name"], 13)
+		n.size_flags_horizontal = SIZE_EXPAND_FILL
+		head.add_child(n)
+		var v := UiKit.label("", 13, UiKit.DIM)
+		head.add_child(v)
+		box.add_child(head)
+		var b := UiKit.bar(5)
+		box.add_child(b)
+		var fix := UiKit.para("Поможет: " + (Intel.INFO[k]["fix"] as String).to_lower(), 12)
+		box.add_child(fix)
+		col.add_child(box)
+		_ev[k] = {"bar": b, "val": v, "fix": fix}
+	_stats = UiKit.para("", 12, UiKit.DIM)
+	col.add_child(HSeparator.new())
+	col.add_child(_stats)
+	return _scroll(col)
+
+
+func _contracts_page() -> Control:
+	_offers = VBoxContainer.new()
+	return _scroll(_offers)
+
+
+func _log_page() -> Control:
+	_log = RichTextLabel.new()
+	_log.bbcode_enabled = true
+	_log.scroll_following = true
+	_log.add_theme_font_size_override("normal_font_size", 12)
+	_log.add_theme_constant_override("line_separation", 4)
+	return _log
+
+
+func refresh(sim: Simulation, selected: String) -> void:
+	_selected = selected
+	_fit()
+	_card.visible = selected != ""
+	if selected != "":
+		_refresh_card(sim)
+	for k in _ev:
+		var v: float = sim.intel.evidence[k]
+		_ev[k]["bar"].value = v
+		UiKit.tint(_ev[k]["bar"], UiKit.heat_color(v))
+		_ev[k]["val"].text = "%d%%" % roundi(v * 100)
+		_ev[k]["fix"].visible = v > 0.12
+	var tr := sim.traffic
+	_stats.text = "Въехало %d, выехало %d. Перекос %.0f при допуске %.0f\nОтвал %.0f т при допуске %.0f т\nЭнергия %.0f из %.0f МВт" % [
+		tr.trucks_in, tr.trucks_out, tr.imbalance(), tr.tolerance(sim),
+		sim.economy.pile, sim.economy.pile_tolerance(sim), sim.power_demand(), sim.power_capacity()]
+	_refresh_contracts(sim)
+	_refresh_log(sim)
+
+
+## Панель по высоте содержимого, но не выше экрана.
+func _fit() -> void:
+	var room := get_viewport_rect().size.y - 200.0 - (_card.get_combined_minimum_size().y if _card.visible else 0.0)
+	for p in _pages:
+		var want := 460.0 if p == _log else (p.get_child(0) as Control).get_combined_minimum_size().y
+		p.custom_minimum_size.y = minf(want, room)
+	size.y = 0.0
+
+
+func _refresh_card(sim: Simulation) -> void:
+	var it := Catalog.item(_selected)
+	var lv := sim.level_of(_selected)
+	_name.text = "%s, ур. %d" % [it["name"], lv] if lv > 0 else it["name"]
+	_desc.text = it["desc"]
+	_now.text = ("Сейчас: " + Catalog.level(_selected, lv)["effect"]) if lv > 0 else "Не построено"
+	var b := sim.build_of(_selected)
+	if not b.is_empty():
+		_btn.disabled = true
+		_btn.text = "Строится, %d%%" % int(100.0 * b["t"] / b["dur"])
+	elif lv >= Catalog.max_level(_selected):
+		_btn.disabled = true
+		_btn.text = "Максимум"
+	else:
+		var why := sim.block_reason(_selected)
+		_btn.disabled = why != ""
+		_btn.text = why if why != "" else "%s: %d тыс. ₽" % ["Построить" if lv == 0 else "Улучшить", Catalog.level(_selected, lv + 1)["cost"]]
+
+
+func _refresh_contracts(sim: Simulation) -> void:
+	var key := ""
+	for c in sim.economy.offers + sim.economy.active:
+		key += "%d%s," % [c["id"], c.has("left")]
+	key += str(sim.economy.active.size())
+	if key != _offers_key:
+		_offers_key = key
+		_active_rows.clear()
+		for ch in _offers.get_children():
+			ch.queue_free()
+		_offers.add_child(UiKit.label("В работе (%d из 2)" % sim.economy.active.size(), 13, UiKit.DIM))
+		for c in sim.economy.active:
+			_offers.add_child(_contract(c, false, true))
+		_offers.add_child(UiKit.label("Предложения", 13, UiKit.DIM))
+		if sim.economy.offers.is_empty():
+			_offers.add_child(UiKit.para("Новых пока нет. СТО, дробилка и тоннель открывают более дорогие."))
+		for c in sim.economy.offers:
+			_offers.add_child(_contract(c, true, sim.economy.active.size() < 2))
+	for id in _active_rows:
+		var row: Dictionary = _active_rows[id]
+		var c: Dictionary = row["c"]
+		if c.has("left"):
+			row["bar"].value = c["done"] / c["need"] if c["need"] > 0.0 else 1.0 - c["left"] / c["dur"]
+			row["txt"].text = "%s, осталось %d с" % ["%.0f из %.0f т" % [c["done"], c["need"]] if c["need"] > 0.0 else "Идёт", ceili(c["left"])]
+		else:
+			row["txt"].text = "Срок %d с. Предложение исчезнет через %d с" % [int(c["dur"]), ceili(c["expires"])]
+
+
+func _contract(c: Dictionary, offer: bool, can: bool) -> Control:
+	var p := PanelContainer.new()
+	p.add_theme_stylebox_override("panel", UiKit.style(Color(1, 1, 1, 0.035), UiKit.LINE, 10))
+	var col := VBoxContainer.new()
+	col.add_theme_constant_override("separation", 5)
+	p.add_child(col)
+	var head := HBoxContainer.new()
+	var n := UiKit.label(c["title"], 14, UiKit.INK, true)
+	n.size_flags_horizontal = SIZE_EXPAND_FILL
+	head.add_child(n)
+	head.add_child(UiKit.label("+%d тыс. ₽" % roundi(c["reward"]), 13, UiKit.GOOD))
+	col.add_child(head)
+	var txt := UiKit.para("", 12)
+	col.add_child(txt)
+	var b := UiKit.bar(5)
+	b.visible = not offer
+	col.add_child(b)
+	if offer:
+		var btn := UiKit.button("Взять", func() -> void: accept_pressed.emit(int(c["id"])))
+		btn.disabled = not can
+		col.add_child(btn)
+	_active_rows[int(c["id"])] = {"c": c, "bar": b, "txt": txt}
+	return p
+
+
+func _refresh_log(sim: Simulation) -> void:
+	var last: Dictionary = sim.log.back() if not sim.log.is_empty() else {}
+	var key := "%d|%s|%s" % [sim.log.size(), last.get("t", 0), last.get("text", "")]
+	if key == _log_key:
+		return
+	_log_key = key
+	var s := ""
+	for e in sim.log:
+		s += "[color=#%s]%s[/color]\n[color=#%s]%s[/color]\n" % [UiKit.FAINT.to_html(false), Simulation.stamp(e["t"]), UiKit.kind_color(e["kind"]).lerp(UiKit.INK, 0.35).to_html(false), e["text"]]
+	_log.text = s
