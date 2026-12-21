@@ -84,6 +84,8 @@ jobs:
           $control = $LASTEXITCODE
           & $mp -Scan -ScanType 3 -File "$PWD\secret-base\build\windows" -DisableRemediation 2>&1 | Tee-Object -Variable scan | Out-Host
           $game = $LASTEXITCODE
+          $h = (Get-ChildItem secret-base\build\windows -File | ForEach-Object { "$($_.Name) $((Get-FileHash $_.FullName).Hash.ToLower())" }) -join ", "
+          Write-Host "::notice title=SHA256::$h"
           $v = (Get-MpComputerStatus).AntivirusSignatureVersion
           Write-Host "::notice title=Defender::game exit $game (0 = clean), control EICAR exit $control (2 = detected), signatures $v. $($scan -join ' ')"
           if ($game -ne 0) { exit 1 }
