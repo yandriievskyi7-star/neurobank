@@ -109,8 +109,8 @@ func _refresh_banner(sim: Simulation) -> void:
 	_banner_sub.visible = true
 	_banner_bar.visible = true
 	var live: bool = ev["phase"] == "active"
-	var n: String = Intel.EVENTS[ev["type"]]["name"]
-	_banner_text.text = "%s идёт, ещё %d с" % [n, ceili(ev["t"])] if live else "%s через %d с" % [n, ceili(ev["t"])]
+	var n := Loc.t(Intel.EVENTS[ev["type"]]["name"])
+	_banner_text.text = Loc.t("%s идёт, ещё %d с") % [n, ceili(ev["t"])] if live else Loc.t("%s через %d с") % [n, ceili(ev["t"])]
 	_banner_text.add_theme_color_override("font_color", UiKit.BAD if live else UiKit.AMBER)
 	_banner_bar.value = ev["t"] / ev["dur"]
 	UiKit.tint(_banner_bar, UiKit.BAD if live else UiKit.AMBER)
@@ -118,5 +118,5 @@ func _refresh_banner(sim: Simulation) -> void:
 	for k in Intel.EVENTS[ev["type"]]["weights"]:
 		var v: float = sim.intel._lift_visible(sim) if k == "lift" else sim.intel.evidence[k]
 		if v > 0.08:
-			hits.append((Intel.INFO[k]["name"] as String).to_lower())
-	_banner_sub.text = "Сейчас увидят: " + ", ".join(hits) if not hits.is_empty() else "Сейчас смотреть не на что"
+			hits.append(Loc.t(Intel.INFO[k]["name"]).to_lower())
+	_banner_sub.text = Loc.t("Сейчас увидят: ") + ", ".join(hits) if not hits.is_empty() else "Сейчас смотреть не на что"

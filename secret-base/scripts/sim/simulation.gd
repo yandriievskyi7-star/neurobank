@@ -106,7 +106,7 @@ func _step_builds(dt: float) -> void:
 		if p >= 1.0:
 			builds.erase(b)
 			levels[b["id"]] += 1
-			log_event("good", "Готово: %s, ур. %d" % [Catalog.item(b["id"])["name"], levels[b["id"]]])
+			log_event("good", "Готово: %s, ур. %d", [Catalog.item(b["id"])["name"], levels[b["id"]]])
 			build_finished.emit(b["id"])
 
 
@@ -204,7 +204,7 @@ func start_build(id: String) -> bool:
 		"id": id, "t": 0.0, "dur": float(lv["time"]), "rock": float(lv["rock"]),
 		"trucks": int(lv["trucks"]), "sent": 0,
 	})
-	log_event("info", "Стройка: %s, ур. %d" % [Catalog.item(id)["name"], level_of(id) + 1])
+	log_event("info", "Стройка: %s, ур. %d", [Catalog.item(id)["name"], level_of(id) + 1])
 	build_started.emit(id)
 	return true
 
@@ -240,7 +240,7 @@ func cover_spoil() -> bool:
 		return false
 	economy.money -= TARP_COST
 	intel.tarp = TARP_TIME
-	log_event("info", "Отвалы накрыты брезентом на %d с" % int(TARP_TIME))
+	log_event("info", "Отвалы накрыты брезентом на %d с", [int(TARP_TIME)])
 	return true
 
 
@@ -261,7 +261,7 @@ func call_plane() -> bool:
 			economy.pile += b["rock"] * add / b["dur"]
 			b["t"] += add
 			b["sent"] = maxi(int(b["sent"]), int(floorf(b["trucks"] * b["t"] / b["dur"])))
-	log_event("info", "Борт принят: стройки ускорены на %d%%" % int(share * 100))
+	log_event("info", "Борт принят: стройки ускорены на %d%%", [int(share * 100)])
 	if intel.watched():
 		intel.bump(self, "landing", 18.0, "Посадку на трассу засняли во время проверки")
 	plane_called.emit()
@@ -276,8 +276,9 @@ func finish(win: bool) -> void:
 	finished.emit(win)
 
 
-func log_event(kind: String, text: String) -> void:
-	var e := {"t": time, "kind": kind, "text": text}
+## Текст — шаблон, значения в args: так журнал читается на любом языке.
+func log_event(kind: String, text: String, args: Array = []) -> void:
+	var e := {"t": time, "kind": kind, "text": text, "args": args}
 	log.append(e)
 	if log.size() > 120:
 		log.pop_front()
@@ -291,7 +292,7 @@ func clock_text() -> String:
 static func stamp(t: float) -> String:
 	var day := int(t / Catalog.DAY) + 1
 	var minutes := int(fmod(t, Catalog.DAY) / Catalog.DAY * 1440.0)
-	return "День %d, %02d:%02d" % [day, minutes / 60, minutes % 60]
+	return Loc.t("День %d, %02d:%02d") % [day, minutes / 60, minutes % 60]
 
 
 func to_dict() -> Dictionary:

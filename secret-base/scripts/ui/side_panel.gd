@@ -85,7 +85,7 @@ func _evidence_page() -> Control:
 		box.add_child(head)
 		var b := UiKit.bar(5)
 		box.add_child(b)
-		var fix := UiKit.para("Поможет: " + (Intel.INFO[k]["fix"] as String).to_lower(), 12)
+		var fix := UiKit.para("", 12)
 		box.add_child(fix)
 		col.add_child(box)
 		_ev[k] = {"bar": b, "val": v, "fix": fix}
@@ -121,8 +121,9 @@ func refresh(sim: Simulation, selected: String) -> void:
 		UiKit.tint(_ev[k]["bar"], UiKit.heat_color(v))
 		_ev[k]["val"].text = "%d%%" % roundi(v * 100)
 		_ev[k]["fix"].visible = v > 0.12
+		_ev[k]["fix"].text = Loc.t("Поможет: ") + Loc.t(Intel.INFO[k]["fix"]).to_lower()
 	var tr := sim.traffic
-	_stats.text = "Въехало %d, выехало %d. Перекос %.0f при допуске %.0f\nОтвал %.0f т при допуске %.0f т\nЭнергия %.0f из %.0f МВт" % [
+	_stats.text = Loc.t("Въехало %d, выехало %d. Перекос %.0f при допуске %.0f\nОтвал %.0f т при допуске %.0f т\nЭнергия %.0f из %.0f МВт") % [
 		tr.trucks_in, tr.trucks_out, tr.imbalance(), tr.tolerance(sim),
 		sim.economy.pile, sim.economy.pile_tolerance(sim), sim.power_demand(), sim.power_capacity()]
 	_refresh_contracts(sim)
@@ -141,24 +142,24 @@ func _fit() -> void:
 func _refresh_card(sim: Simulation) -> void:
 	var it := Catalog.item(_selected)
 	var lv := sim.level_of(_selected)
-	_name.text = "%s, ур. %d" % [it["name"], lv] if lv > 0 else it["name"]
+	_name.text = Loc.t("%s, ур. %d") % [Loc.t(it["name"]), lv] if lv > 0 else it["name"]
 	_desc.text = it["desc"]
-	_now.text = ("Сейчас: " + Catalog.level(_selected, lv)["effect"]) if lv > 0 else "Не построено"
+	_now.text = (Loc.t("Сейчас: ") + Loc.t(Catalog.level(_selected, lv)["effect"])) if lv > 0 else "Не построено"
 	var b := sim.build_of(_selected)
 	if not b.is_empty():
 		_btn.disabled = true
-		_btn.text = "Строится, %d%%" % int(100.0 * b["t"] / b["dur"])
+		_btn.text = Loc.t("Строится, %d%%") % int(100.0 * b["t"] / b["dur"])
 	elif lv >= Catalog.max_level(_selected):
 		_btn.disabled = true
 		_btn.text = "Максимум"
 	else:
 		var why := sim.block_reason(_selected)
 		_btn.disabled = why != ""
-		_btn.text = why if why != "" else "%s: %d тыс. ₽" % ["Построить" if lv == 0 else "Улучшить", Catalog.level(_selected, lv + 1)["cost"]]
+		_btn.text = Loc.t(why) if why != "" else Loc.t("%s: %d тыс. ₽") % [Loc.t("Построить" if lv == 0 else "Улучшить"), Catalog.level(_selected, lv + 1)["cost"]]
 
 
 func _refresh_contracts(sim: Simulation) -> void:
-	var key := ""
+	var key := Loc.current()
 	for c in sim.economy.offers + sim.economy.active:
 		key += "%d%s," % [c["id"], c.has("left")]
 	key += str(sim.economy.active.size())
@@ -167,7 +168,7 @@ func _refresh_contracts(sim: Simulation) -> void:
 		_active_rows.clear()
 		for ch in _offers.get_children():
 			ch.queue_free()
-		_offers.add_child(UiKit.label("В работе (%d из 2)" % sim.economy.active.size(), 13, UiKit.DIM))
+		_offers.add_child(UiKit.label(Loc.t("В работе (%d из 2)") % sim.economy.active.size(), 13, UiKit.DIM))
 		for c in sim.economy.active:
 			_offers.add_child(_contract(c, false, true))
 		_offers.add_child(UiKit.label("Предложения", 13, UiKit.DIM))
@@ -180,9 +181,9 @@ func _refresh_contracts(sim: Simulation) -> void:
 		var c: Dictionary = row["c"]
 		if c.has("left"):
 			row["bar"].value = c["done"] / c["need"] if c["need"] > 0.0 else 1.0 - c["left"] / c["dur"]
-			row["txt"].text = "%s, осталось %d с" % ["%.0f из %.0f т" % [c["done"], c["need"]] if c["need"] > 0.0 else "Идёт", ceili(c["left"])]
+			row["txt"].text = Loc.t("%s, осталось %d с") % [Loc.t("%.0f из %.0f т") % [c["done"], c["need"]] if c["need"] > 0.0 else Loc.t("Идёт"), ceili(c["left"])]
 		else:
-			row["txt"].text = "Срок %d с. Предложение исчезнет через %d с" % [int(c["dur"]), ceili(c["expires"])]
+			row["txt"].text = Loc.t("Срок %d с. Предложение исчезнет через %d с") % [int(c["dur"]), ceili(c["expires"])]
 
 
 func _contract(c: Dictionary, offer: bool, can: bool) -> Control:
@@ -192,10 +193,10 @@ func _contract(c: Dictionary, offer: bool, can: bool) -> Control:
 	col.add_theme_constant_override("separation", 5)
 	p.add_child(col)
 	var head := HBoxContainer.new()
-	var n := UiKit.label(c["title"], 14, UiKit.INK, true)
+	var n := UiKit.label(Loc.t(c["title"]), 14, UiKit.INK, true)
 	n.size_flags_horizontal = SIZE_EXPAND_FILL
 	head.add_child(n)
-	head.add_child(UiKit.label("+%d тыс. ₽" % roundi(c["reward"]), 13, UiKit.GOOD))
+	head.add_child(UiKit.label(Loc.t("+%d тыс. ₽") % roundi(c["reward"]), 13, UiKit.GOOD))
 	col.add_child(head)
 	var txt := UiKit.para("", 12)
 	col.add_child(txt)
@@ -212,11 +213,11 @@ func _contract(c: Dictionary, offer: bool, can: bool) -> Control:
 
 func _refresh_log(sim: Simulation) -> void:
 	var last: Dictionary = sim.log.back() if not sim.log.is_empty() else {}
-	var key := "%d|%s|%s" % [sim.log.size(), last.get("t", 0), last.get("text", "")]
+	var key := Loc.current() + "%d|%s|%s" % [sim.log.size(), last.get("t", 0), last.get("text", "")]
 	if key == _log_key:
 		return
 	_log_key = key
 	var s := ""
 	for e in sim.log:
-		s += "[color=#%s]%s[/color]\n[color=#%s]%s[/color]\n" % [UiKit.FAINT.to_html(false), Simulation.stamp(e["t"]), UiKit.kind_color(e["kind"]).lerp(UiKit.INK, 0.35).to_html(false), e["text"]]
+		s += "[color=#%s]%s[/color]\n[color=#%s]%s[/color]\n" % [UiKit.FAINT.to_html(false), Simulation.stamp(e["t"]), UiKit.kind_color(e["kind"]).lerp(UiKit.INK, 0.35).to_html(false), Loc.entry(e)]
 	_log.text = s

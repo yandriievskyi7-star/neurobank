@@ -1,10 +1,10 @@
 extends SceneTree
 ## Снимки сцены для проверки: godot --path . -s res://tests/shot.gd -- <папка> <сценарий>...
-## Сценарии: start, mid, full, surface, smoke, lift, adit, room, scan, snow, drone, plane, lose, win, menu.
+## Сценарии: start, mid, full, surface, smoke, lift, adit, room, scan, snow, drone, plane, lose, win, menu, pause.
 
 const LEVELS_MID := {"sto": 1, "crusher": 1, "camo": 1, "warehouse": 1, "barracks": 1, "generator": 1, "garage": 1}
 const LEVELS_FULL := {
-	"sto": 3, "crusher": 3, "camo": 2, "warehouse": 2, "barracks": 2, "generator": 2, "garage": 2, "tunnel": 2, "hangar": 2,
+	"sto": 3, "crusher": 3, "camo": 2, "warehouse": 2, "barracks": 2, "generator": 3, "garage": 2, "tunnel": 2, "hangar": 2,
 	"canteen": 2, "medbay": 2, "command": 1, "exchanger": 3, "snowplow": 2, "logistics": 2, "runway": 1,
 }
 var _out := ""
@@ -23,6 +23,9 @@ func _run() -> void:
 		var main: Node = load("res://scenes/main.tscn").instantiate()
 		root.add_child(main)
 		await process_frame
+		Loc.setup("en" if OS.get_environment("SHOT_LANG") == "en" else "ru")
+		main._auto = false
+		main.set_quality(1)
 		_setup(main, name)
 		for i in (12 if name == "smoke" else 2):
 			await process_frame
@@ -38,6 +41,7 @@ func _run() -> void:
 
 func _setup(main: Node, name: String) -> void:
 	if name == "menu":
+		main.hud.screens.show_start()
 		return
 	var s := Simulation.new(3)
 	var lv: Dictionary = {} if name == "start" else (LEVELS_MID if name in ["mid", "scan", "drone", "lose", "smoke", "lift", "adit"] else LEVELS_FULL)
@@ -70,6 +74,8 @@ func _setup(main: Node, name: String) -> void:
 		s.intel.by_cause = {"spoil": 41.0, "traffic": 27.0, "heat": 19.0, "entrance": 8.0}
 		s.intel.suspicion = 100.0
 		s.finish(false)
+	if name == "pause":
+		main.open_menu.call_deferred()
 	if name == "win":
 		s.finish(true)
 	for i in 30:

@@ -1,6 +1,6 @@
 class_name Bench
 extends Node
-## Замер скорости и снимки: Object30.exe -- --bench <папка> [кадров]
+## Замер скорости и снимки: Object30.exe -- --bench <папка> [кадров] [графика 0–2]
 ## Полностью построенная база, три режима камеры, итог в bench.json.
 
 const LEVELS := {
@@ -11,6 +11,7 @@ const LEVELS := {
 var main: Node
 var folder := ""
 var frames := 240
+var quality := 1
 
 
 ## Папка из командной строки или пустая строка, если замер не просили.
@@ -19,7 +20,7 @@ static func requested() -> PackedStringArray:
 	var i := a.find("--bench")
 	if i < 0 or i + 1 >= a.size():
 		return PackedStringArray()
-	return a.slice(i + 1, i + 3)
+	return a.slice(i + 1, i + 4)
 
 
 func _ready() -> void:
@@ -28,6 +29,8 @@ func _ready() -> void:
 
 func _run() -> void:
 	DirAccess.make_dir_recursive_absolute(folder)
+	main._auto = false
+	main.set_quality(quality)
 	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
 	var s := Simulation.new(3)
 	for id in LEVELS:
@@ -46,6 +49,7 @@ func _run() -> void:
 		"api": RenderingServer.get_current_rendering_driver_name(), "method": RenderingServer.get_current_rendering_method(),
 		"quality": main.quality, "window": str(get_window().size), "modes": {},
 	}
+	Engine.max_fps = 0
 	for mode: String in ["cut", "surface", "scan"]:
 		main.world.rig.set_mode(mode, true)
 		for i in 4:

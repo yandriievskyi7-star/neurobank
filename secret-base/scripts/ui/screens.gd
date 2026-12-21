@@ -8,10 +8,13 @@ signal save_to(slot: String)
 signal load_from(slot: String)
 signal quality_picked(i: int)
 signal quit_game
+signal language_picked(code: String)
+signal volume_picked(bus: String, on: bool)
 
 const SLOT_NAMES := {"auto": "Автосохранение", "slot1": "Слот 1", "slot2": "Слот 2", "slot3": "Слот 3"}
 
 var kind := ""
+var sound := {"Music": true, "Sfx": true}
 var _box: VBoxContainer
 var _shade: ColorRect
 var _panel: PanelContainer
@@ -79,6 +82,7 @@ func show_start() -> void:
 	if slot != "":
 		_add_button("Продолжить", func() -> void: load_from.emit(slot))
 	_add_button("Загрузить", show_slots.bind(false, "start"))
+	_language_row()
 	_add_button("Выйти", func() -> void: quit_game.emit())
 
 
@@ -99,17 +103,28 @@ func show_pause(quality: int) -> void:
 	_add_button("Сохранить", show_slots.bind(true, "pause"))
 	_add_button("Загрузить", show_slots.bind(false, "pause"))
 	_add_button("Новая игра", func() -> void: new_game.emit())
-	var row := HBoxContainer.new()
-	var l := UiKit.label("Графика", 13, UiKit.DIM)
-	l.size_flags_horizontal = SIZE_EXPAND_FILL
-	row.add_child(l)
-	var q := UiKit.toggle_group(["Низкая", "Средняя", "Высокая"], func(i: int) -> void: quality_picked.emit(i))
-	for b in q:
-		row.add_child(b)
-	UiKit.mark(q, quality)
-	_box.add_child(row)
+	_row("Графика", ["Низкая", "Средняя", "Высокая"], quality, func(i: int) -> void: quality_picked.emit(i))
+	_language_row()
+	_row("Музыка", ["Выкл", "Вкл"], int(sound["Music"]), func(i: int) -> void: volume_picked.emit("Music", i == 1))
+	_row("Звуки", ["Выкл", "Вкл"], int(sound["Sfx"]), func(i: int) -> void: volume_picked.emit("Sfx", i == 1))
 	_box.add_child(UiKit.para("Мышь: левая выбирает и двигает, правая вращает, колесо приближает. Пробел — пауза, 1–3 — скорость, F1–F3 — камера, T — тишина, F5 / F9 — быстрое сохранение и загрузка.", 12))
 	_add_button("Выйти из игры", func() -> void: quit_game.emit())
+
+
+func _row(title: String, names: Array, active: int, on_pick: Callable) -> void:
+	var row := HBoxContainer.new()
+	var l := UiKit.label(title, 13, UiKit.DIM)
+	l.size_flags_horizontal = SIZE_EXPAND_FILL
+	row.add_child(l)
+	var g := UiKit.toggle_group(names, on_pick)
+	for b in g:
+		row.add_child(b)
+	UiKit.mark(g, active)
+	_box.add_child(row)
+
+
+func _language_row() -> void:
+	_row("Язык", ["Русский", "English"], 0 if Loc.current() == "ru" else 1, func(i: int) -> void: language_picked.emit(["ru", "en"][i]))
 
 
 func show_slots(saving: bool, back: String) -> void:
@@ -118,11 +133,11 @@ func show_slots(saving: bool, back: String) -> void:
 		if saving and s == "auto":
 			continue
 		var i := SaveStore.info(s)
-		var text: String = SLOT_NAMES[s]
+		var text := Loc.t(SLOT_NAMES[s])
 		if i.is_empty():
-			text += ": пусто"
+			text += Loc.t(": пусто")
 		else:
-			text += ": %s, подозрение %d%%, %s" % [Simulation.stamp(i["time"]).to_lower(), roundi(i["suspicion"]), i["saved_at"]]
+			text += Loc.t(": %s, подозрение %d%%, %s") % [Simulation.stamp(i["time"]).to_lower(), roundi(i["suspicion"]), i["saved_at"]]
 		var b := _add_button(text, func() -> void: (save_to if saving else load_from).emit(s))
 		b.disabled = not saving and i.is_empty()
 	_add_button("Назад", func() -> void:
@@ -138,8 +153,8 @@ func show_end(sim: Simulation) -> void:
 		_open("end", "База готова", "Генеральная проверка ничего не нашла. Для всех это по-прежнему тоннель, гараж и теплица.", 0.6, 560)
 	else:
 		var top: String = causes[0][0] if not causes.is_empty() else "entrance"
-		_open("end", "Базу раскрыли", "Главная причина: %s. %s" % [(Intel.INFO[top]["name"] as String).to_lower(), Intel.INFO[top]["why"]], 0.6, 560)
-	_box.add_child(UiKit.label("Партия: %s, готовность %d%%, подозрение %d%%" % [Simulation.stamp(sim.time).to_lower(), roundi(sim.readiness() * 100), roundi(sim.intel.suspicion)], 13, UiKit.DIM))
+		_open("end", "Базу раскрыли", Loc.t("Главная причина: %s. %s") % [Loc.t(Intel.INFO[top]["name"]).to_lower(), Loc.t(Intel.INFO[top]["why"])], 0.6, 560)
+	_box.add_child(UiKit.label(Loc.t("Партия: %s, готовность %d%%, подозрение %d%%") % [Simulation.stamp(sim.time).to_lower(), roundi(sim.readiness() * 100), roundi(sim.intel.suspicion)], 13, UiKit.DIM))
 	if not causes.is_empty():
 		_box.add_child(HSeparator.new())
 		_box.add_child(UiKit.label("Откуда бралось подозрение", 15, UiKit.INK, true))
@@ -163,12 +178,12 @@ func show_end(sim: Simulation) -> void:
 		row.add_child(v)
 		_box.add_child(row)
 	if not sim.won and not causes.is_empty():
-		_box.add_child(UiKit.para("В следующий раз: " + (Intel.INFO[causes[0][0]]["fix"] as String).to_lower(), 13, UiKit.INK))
+		_box.add_child(UiKit.para(Loc.t("В следующий раз: ") + Loc.t(Intel.INFO[causes[0][0]]["fix"]).to_lower(), 13, UiKit.INK))
 		var tail: Array = sim.log.filter(func(e: Dictionary) -> bool: return e["kind"] == "bad").slice(-3)
 		if not tail.is_empty():
 			_box.add_child(UiKit.label("Последние события", 15, UiKit.INK, true))
 			for e in tail:
-				_box.add_child(UiKit.para("%s. %s" % [Simulation.stamp(e["t"]), e["text"]], 12))
+				_box.add_child(UiKit.para("%s. %s" % [Simulation.stamp(e["t"]), Loc.entry(e)], 12))
 	_add_button("Новая игра", func() -> void: new_game.emit(), true)
 	_add_button("Загрузить", show_slots.bind(false, "start"))
 	_add_button("Осмотреть базу", close)

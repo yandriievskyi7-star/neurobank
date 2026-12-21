@@ -86,7 +86,7 @@ func _card(id: String) -> Dictionary:
 func refresh(sim: Simulation, selected: String) -> void:
 	_scroll.custom_minimum_size.y = minf(_list.get_combined_minimum_size().y, get_viewport_rect().size.y - 200.0)
 	size.y = 0.0
-	_slots.text = "Бригады %d из %d" % [sim.builds.size(), sim.build_slots()]
+	_slots.text = Loc.t("Бригады %d из %d") % [sim.builds.size(), sim.build_slots()]
 	for id in _cards:
 		var c: Dictionary = _cards[id]
 		if not c["root"].visible:
@@ -103,7 +103,7 @@ func refresh(sim: Simulation, selected: String) -> void:
 		if not b.is_empty():
 			c["bar"].value = b["t"] / b["dur"]
 			var stopped: bool = sim.quiet and Catalog.item(id)["hidden"]
-			c["info"].text = "Стоит: режим тишины" if stopped else "Осталось %d с" % ceili((b["dur"] - b["t"]) / sim.build_speed())
+			c["info"].text = "Стоит: режим тишины" if stopped else Loc.t("Осталось %d с") % ceili((b["dur"] - b["t"]) / sim.build_speed())
 		elif lv >= mx:
 			c["info"].text = "Построено полностью"
 		else:
@@ -111,8 +111,8 @@ func refresh(sim: Simulation, selected: String) -> void:
 			c["info"].text = next["effect"]
 			var why := sim.block_reason(id)
 			c["btn"].disabled = why != ""
-			var price := "%d тыс. ₽, %d с" % [next["cost"], next["time"]]
-			c["btn"].text = ("Построить: " if lv == 0 else "Улучшить: ") + price
-			c["btn"].tooltip_text = why
+			var price := Loc.t("%d тыс. ₽, %d с") % [next["cost"], next["time"]]
+			c["btn"].text = Loc.t("Построить: " if lv == 0 else "Улучшить: ") + price
+			c["btn"].tooltip_text = Loc.t(why)
 			if why != "" and why != "Не хватает денег":
-				c["btn"].text = why
+				c["btn"].text = Loc.t(why)

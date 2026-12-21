@@ -525,7 +525,7 @@ func _update_labels() -> void:
 		var l: Label3D = _labels[id]
 		var b := sim.build_of(id)
 		var lvl := sim.level_of(id)
-		var text: String = (Catalog.item(id)["name"] as String).to_upper()
+		var text := Loc.t(Catalog.item(id)["name"]).to_upper()
 		if not b.is_empty():
 			text += "  %d%%" % int(100.0 * b["t"] / b["dur"])
 			l.modulate = Color(1.0, 0.72, 0.35)
@@ -756,7 +756,7 @@ func _intel(dt: float) -> void:
 			var size := 4.0 + v * 7.0
 			s.get_node("Ring0").scale = Vector3(size, 1, size)
 			s.get_node("Ring1").scale = Vector3.ONE * size * lerpf(0.35, 0.95, pulse)
-			(s.get_node("Text") as Label3D).text = "%s %d%%" % [Intel.INFO[id]["name"], roundi(v * 100)]
+			(s.get_node("Text") as Label3D).text = "%s %d%%" % [Loc.t(Intel.INFO[id]["name"]), roundi(v * 100)]
 			s.get_node("Text").position.z = -size - 2.5
 
 

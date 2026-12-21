@@ -84,13 +84,13 @@ func refresh(sim: Simulation, speed_index: int) -> void:
 	_income.text = "%s%.0f" % ["+" if net >= 0.0 else "−", absf(net)]
 	_income.add_theme_color_override("font_color", UiKit.GOOD if net > 0.0 else UiKit.BAD)
 	_clock.text = sim.clock_text()
-	_ready_l.text = "Готовность базы %d%%" % roundi(sim.readiness() * 100)
+	_ready_l.text = Loc.t("Готовность базы %d%%") % roundi(sim.readiness() * 100)
 	_ready_bar.value = sim.readiness()
 	var v := sim.intel.suspicion / 100.0
-	_susp.text = "Подозрение %d%%" % roundi(v * 100)
+	_susp.text = Loc.t("Подозрение %d%%") % roundi(v * 100)
 	_susp_bar.value = v
 	UiKit.tint(_susp_bar, UiKit.heat_color(v))
 	var tr := sim.intel.trend
-	_trend.text = "без изменений" if absf(tr) < 0.5 else "%s%.0f%% в минуту" % ["+" if tr > 0.0 else "−", absf(tr)]
+	_trend.text = "без изменений" if absf(tr) < 0.5 else Loc.t("%s%.0f%% в минуту") % ["+" if tr > 0.0 else "−", absf(tr)]
 	_trend.add_theme_color_override("font_color", UiKit.BAD if tr > 0.5 else UiKit.DIM)
 	UiKit.mark(_speed, speed_index)

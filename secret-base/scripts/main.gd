@@ -11,8 +11,11 @@ var sfx := Sfx.new()
 var selected := ""
 var speed_index := 1
 var quality := 1
+var settings := {}
 
 var _last_speed := 1
+var _auto := false
+var _slow_t := 0.0
 var _ui_t := 0.0
 var _day := 0
 var _drag := Vector2.ZERO
@@ -20,6 +23,8 @@ var _dragging := false
 
 
 func _ready() -> void:
+	_read_settings()
+	Loc.setup(settings.get("language", ""))
 	add_child(sfx)
 	add_child(world)
 	add_child(hud)
@@ -41,9 +46,16 @@ func _ready() -> void:
 		_save(slot)
 		s.show_pause(quality))
 	s.load_from.connect(_load)
-	s.quality_picked.connect(set_quality)
+	s.quality_picked.connect(func(i: int) -> void:
+		_auto = false
+		set_quality(i)
+		_write_setting("quality", i))
+	s.language_picked.connect(set_language)
+	s.volume_picked.connect(func(bus: String, on: bool) -> void:
+		_set_bus(bus, on)
+		_write_setting(bus, on))
 	s.quit_game.connect(func() -> void: get_tree().quit())
-	_load_settings()
+	_apply_settings()
 	start_with(Simulation.new())
 	hud.set_playing(false)
 	s.show_start()
@@ -54,6 +66,8 @@ func _ready() -> void:
 		b.folder = bench[0]
 		if bench.size() > 1:
 			b.frames = maxi(1, bench[1].to_int())
+		if bench.size() > 2:
+			b.quality = clampi(bench[2].to_int(), 0, 2)
 		add_child(b)
 
 
@@ -73,6 +87,7 @@ func start_with(s: Simulation) -> void:
 
 
 func _process(dt: float) -> void:
+	_watch_speed(dt)
 	# Длинный кадр (свёрнутое окно) не должен проматывать игру.
 	dt = minf(dt, 0.1)
 	var game_dt := 0.0
@@ -136,7 +151,7 @@ func _on_logged(e: Dictionary) -> void:
 	if e["kind"] in ["bad", "warn"]:
 		Sfx.play("bad" if e["kind"] == "bad" else "alert")
 	if e["kind"] in ["bad", "good"]:
-		hud.flash(e["kind"], e["text"])
+		hud.flash(e["kind"], Loc.entry(e))
 
 
 func _on_built(id: String) -> void:
@@ -259,23 +274,81 @@ func set_quality(i: int) -> void:
 	quality = i
 	var vp := get_viewport()
 	vp.msaa_3d = [Viewport.MSAA_DISABLED, Viewport.MSAA_4X, Viewport.MSAA_4X][i]
-	vp.scaling_3d_scale = [0.75, 1.0, 1.0][i]
+	vp.screen_space_aa = Viewport.SCREEN_SPACE_AA_FXAA if i == 0 else Viewport.SCREEN_SPACE_AA_DISABLED
 	world.rig.env.ssao_enabled = i > 0
 	world.rig.env.glow_enabled = i > 0
 	RenderingServer.directional_shadow_atlas_set_size([2048, 4096, 8192][i], true)
 	hud.screens.set_meta("quality", i)
-	var f := FileAccess.open(SETTINGS, FileAccess.WRITE)
-	if f:
-		f.store_string(JSON.stringify({"quality": i}))
+	_fit_resolution()
 
 
-func _load_settings() -> void:
-	var q := 1
+## На экранах выше 1440p сцена считается в 1440 строк, интерфейс остаётся чётким.
+func _fit_resolution() -> void:
+	var rows := maxf(get_window().size.y, 1.0)
+	get_viewport().scaling_3d_scale = [minf(0.75, 900.0 / rows), minf(1.0, 1440.0 / rows), 1.0][quality]
+
+
+func set_language(code: String) -> void:
+	Loc.setup(code)
+	_write_setting("language", code)
+	world.sync()
+	hud.refresh(sim, selected, speed_index)
+	if hud.screens.kind == "start":
+		hud.screens.show_start()
+	elif hud.screens.kind == "pause":
+		hud.screens.show_pause(quality)
+
+
+func _set_bus(bus: String, on: bool) -> void:
+	AudioServer.set_bus_mute(AudioServer.get_bus_index(bus), not on)
+	hud.screens.sound[bus] = on
+
+
+func _read_settings() -> void:
 	if FileAccess.file_exists(SETTINGS):
 		var d: Variant = JSON.parse_string(FileAccess.get_file_as_string(SETTINGS))
 		if d is Dictionary:
-			q = clampi(int(d.get("quality", 1)), 0, 2)
-	set_quality(q)
+			settings = d
+
+
+func _write_setting(key: String, value: Variant) -> void:
+	settings[key] = value
+	var f := FileAccess.open(SETTINGS, FileAccess.WRITE)
+	if f:
+		f.store_string(JSON.stringify(settings))
+
+
+func _apply_settings() -> void:
+	for bus: String in ["Music", "Sfx"]:
+		_set_bus(bus, bool(settings.get(bus, true)))
+	get_window().size_changed.connect(_fit_resolution)
+	_auto = not settings.has("quality")
+	if _auto:
+		# Встроенная графика начинает с низкой, остальное решит замер.
+		var weak := RenderingServer.get_video_adapter_type() in [RenderingDevice.DEVICE_TYPE_INTEGRATED_GPU, RenderingDevice.DEVICE_TYPE_CPU]
+		set_quality(0 if weak else 1)
+	else:
+		set_quality(clampi(int(settings["quality"]), 0, 2))
+
+
+## Пока игрок не выбрал графику сам: четыре секунды ниже 45 кадров — ступень вниз.
+func _watch_speed(raw_dt: float) -> void:
+	if not _auto or quality == 0 or not get_window().has_focus():
+		_slow_t = 0.0
+		return
+	_slow_t = _slow_t + raw_dt if Engine.get_frames_per_second() < 45.0 and raw_dt < 1.0 else 0.0
+	if _slow_t > 4.0:
+		_slow_t = 0.0
+		set_quality(quality - 1)
+		hud.flash("info", "Графика снижена, чтобы игра шла плавно")
+
+
+## В фоне игра не должна греть видеокарту.
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_FOCUS_OUT:
+		Engine.max_fps = 20
+	elif what == NOTIFICATION_APPLICATION_FOCUS_IN:
+		Engine.max_fps = 0
 
 
 func _exit_tree() -> void:

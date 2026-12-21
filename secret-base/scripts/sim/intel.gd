@@ -92,7 +92,7 @@ func _add(cause: String, amount: float) -> void:
 ## Разовый скачок подозрения с записью в журнал.
 func bump(sim: Simulation, cause: String, amount: float, text: String) -> void:
 	_add(cause, amount)
-	sim.log_event("bad", "%s (+%d%%)" % [text, roundi(amount)])
+	sim.log_event("bad", "%s (+%d%%)", [text, roundi(amount)])
 
 
 func _step_event(sim: Simulation, dt: float) -> void:
@@ -118,7 +118,10 @@ func _step_event(sim: Simulation, dt: float) -> void:
 			event["phase"] = "active"
 			event["dur"] = EVENTS[event["type"]]["dur"]
 			event["t"] = event["dur"]
-			sim.log_event("warn", "%s началась" % EVENTS[event["type"]]["name"] if event["type"] != "drone" else "Облёт дроном начался")
+			if event["type"] == "drone":
+				sim.log_event("warn", "Облёт дроном начался")
+			else:
+				sim.log_event("warn", "%s началась", [EVENTS[event["type"]]["name"]])
 			sim.intel_changed.emit()
 		else:
 			_resolve(sim)
@@ -142,7 +145,7 @@ func _pick(sim: Simulation) -> String:
 func _start(sim: Simulation, type: String, warn: float) -> void:
 	last_type = type
 	event = {"type": type, "phase": "warn", "t": warn, "dur": warn, "acc": {}}
-	sim.log_event("warn", "Предупреждение: %s через %d с" % [EVENTS[type]["name"].to_lower(), roundi(warn)])
+	sim.log_event("warn", "Предупреждение: %s через %d с", [EVENTS[type]["name"].to_lower(), roundi(warn)])
 	sim.intel_changed.emit()
 
 
@@ -162,9 +165,9 @@ func _resolve(sim: Simulation) -> void:
 			worst = k
 	if total < 2.5:
 		suspicion = maxf(0.0, suspicion - 5.0)
-		sim.log_event("good", "%s (−5%%)" % EVENTS[type]["clean"])
+		sim.log_event("good", "%s (−5%%)", [EVENTS[type]["clean"]])
 	else:
-		sim.log_event("bad", "%s: главная улика — %s (+%d%%)" % [EVENTS[type]["name"], INFO[worst]["name"].to_lower(), roundi(total)])
+		sim.log_event("bad", "%s: главная улика — %s (+%d%%)", [EVENTS[type]["name"], INFO[worst]["name"].to_lower(), roundi(total)])
 	event = {}
 	var day := sim.time / Catalog.DAY
 	next_event = sim.rng.randf_range(46.0, 70.0) - minf(18.0, day * 0.8)

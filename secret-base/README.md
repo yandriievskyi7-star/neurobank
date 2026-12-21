@@ -13,7 +13,7 @@
 
 Первый запуск делайте через редактор: он строит кеш классов. Из консоли это `godot --headless --path secret-base --import`, затем `godot --path secret-base`.
 
-Нужна видеокарта с Vulkan. Если игра идёт тяжело, выберите Меню → Графика → Низкая.
+Нужна видеокарта с Vulkan или Direct3D 12. Пока вы не выбрали графику сами, игра подбирает её: встроенные видеокарты начинают с низкой, а при 4 секундах ниже 45 кадров качество падает на ступень. Вручную: Меню → Графика. Там же язык (русский, английский), музыка и звуки.
 
 ## Управление
 
@@ -47,6 +47,8 @@ mkdir -p build/windows
 godot --headless --path . --export-release Windows
 ```
 
+Каждый пуш в ветку `claude/**` собирает игру на настоящей Windows (`.github/workflows/object30-windows.yml`): тесты, проверка Microsoft Defender, запуск .exe. Готовая сборка лежит в артефактах запуска.
+
 Раздавайте вместе `Object30.exe` и `Object30.pck` из `build/windows`. Пресет для Linux тоже есть.
 
 ## Что нужно для Steam
@@ -57,7 +59,7 @@ godot --headless --path . --export-release Windows
 4. Заведите достижения `ACH_BASE_READY`, `ACH_CLEAN_HANDS`, `ACH_GOING_DOWN`.
 5. Steam Cloud через Auto-Cloud: корень `WinAppDataRoaming`, папка `Object30/saves`, маска `*.json`.
 6. Залейте `build/windows` через SteamPipe (`steamcmd`), в Launch Options укажите `Object30.exe`.
-7. Для страницы нужны графика магазина, скриншоты, трейлер и возрастная анкета. Сборку и страницу проверяет Valve.
+7. Картинки магазина и скриншоты готовы: `docs/steam`. Ещё нужны трейлер, описание и анкета о содержимом. Она спрашивает и про контент, созданный ИИ: код, модели, музыка и картинки этой игры сделаны с помощью ИИ. Сборку и страницу проверяет Valve.
 8. Подпись .exe сертификатом необязательна, но снижает число предупреждений Windows.
 
 ## Устройство проекта
@@ -68,7 +70,9 @@ godot --headless --path . --export-release Windows
 | `scripts/world` | 3D: `diorama` (рельеф и разрез), `interiors` (залы), `structures` (поверхность), `vehicles`, `camera_rig`, `world_view` (связь с симуляцией) |
 | `scripts/ui` | Панели, экраны, тема, звуковые сигналы |
 | `shaders` | Пласты, плоскость разреза, грань с вырезами залов, экран разведки |
-| `tests` | Правила, баланс, полная партия, клики, снимки сцен |
+| `scripts/loc.gd` | Английский перевод: ключи — русские строки |
+| `tools` | Генераторы музыки и картинок Steam (Python, в сборку не входят) |
+| `tests` | Правила, баланс, полная партия, клики, перевод, скорость, снимки сцен |
 
 Все модели собираются кодом из примитивов (`kit.gd`), палитра в `pal.gd`. Баланс правится в `catalog.gd` и `intel.gd`. Сохранения лежат в `%APPDATA%\Object30\saves`.
 
@@ -78,6 +82,12 @@ godot --headless --path . --export-release Windows
 godot --headless --path . -s res://tests/run_tests.gd
 godot --headless --path . -s res://tests/soak.gd
 godot --headless --path . -s res://tests/ui_click.gd
+godot --headless --path . -s res://tests/loc.gd
+godot --headless --path . -s res://tests/cpu.gd
 ```
 
-Шрифт Inter распространяется по лицензии SIL OFL (`assets/fonts/Inter-LICENSE.txt`), движок Godot по MIT: упомяните обе в титрах.
+Замер скорости на своей видеокарте: `Object30.exe -- --bench C:\bench`. Игра сама пройдёт три режима камеры на полностью построенной базе, закроется и запишет FPS в `C:\bench\bench.json`.
+
+Картинки Steam: `python3 tools/make_steam_art.py bg <папка>`, затем `tests/art.gd`, затем `compose` (порядок описан в самом файле).
+
+Шрифты Inter (в игре) и Big Shoulders Stencil (в логотипе) распространяются по лицензии SIL OFL (тексты рядом со шрифтами), движок Godot по MIT: упомяните обе в титрах.

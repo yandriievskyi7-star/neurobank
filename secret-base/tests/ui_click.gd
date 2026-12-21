@@ -20,6 +20,7 @@ func _run() -> void:
 	var main: Node = load("res://scenes/main.tscn").instantiate()
 	root.add_child(main)
 	await _wait(4)
+	Loc.setup("ru")
 	await _press(main, "Новая игра")
 	check(not main.hud.screens.visible, "«Новая игра» закрывает меню")
 	await _press(main, "Построить: 60 тыс. ₽, 20 с")
@@ -36,6 +37,21 @@ func _run() -> void:
 	check(main.hud.screens.kind == "pause", "меню паузы")
 	await _press(main, "Продолжить")
 	check(not main.hud.screens.visible, "возврат в игру")
+	Loc.setup("en")
+	await _wait(10)
+	await _press(main, "Cover")
+	await _press(main, "Business")
+	check(main.hud.build._group == "legal", "английские вкладки")
+	main._auto = true
+	main.set_quality(1)
+	main._slow_t = 4.1
+	Engine.max_fps = 10
+	for i in 12:
+		await create_timer(0.1).timeout
+		main._slow_t = maxf(main._slow_t, 4.1)
+	check(main.quality == 0, "автоподбор снижает графику на слабой машине")
+	Engine.max_fps = 0
+	main.set_quality(1)
 	print("ИТОГ: %s" % ("все проверки прошли" if failed == 0 else "ошибок: %d" % failed))
 	main.queue_free()
 	await _wait(1)
@@ -49,7 +65,7 @@ func _wait(n: int) -> void:
 
 func _press(main: Node, text: String) -> void:
 	for b: Button in main.hud.find_children("*", "Button", true, false):
-		if b.text == text and b.is_visible_in_tree():
+		if (b.text == text or str(b.atr(b.text)) == text) and b.is_visible_in_tree():
 			var p := b.get_global_rect().get_center()
 			var top := root.gui_get_hovered_control()
 			var mv := InputEventMouseMotion.new()

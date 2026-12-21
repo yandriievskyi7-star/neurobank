@@ -88,11 +88,11 @@ func _finish(sim: Simulation, c: Dictionary, ok: bool) -> void:
 		money += c["reward"]
 		if c["type"] == "transit":
 			sim.traffic.add_out(3)
-		sim.log_event("good", "Контракт выполнен: %s (+%d тыс. ₽)" % [c["title"], roundi(c["reward"])])
+		sim.log_event("good", "Контракт выполнен: %s (+%d тыс. ₽)", [c["title"], roundi(c["reward"])])
 	else:
 		var fine: float = c["reward"] * 0.25
 		money = maxf(0.0, money - fine)
-		sim.log_event("warn", "Контракт сорван: %s (−%d тыс. ₽)" % [c["title"], roundi(fine)])
+		sim.log_event("warn", "Контракт сорван: %s (−%d тыс. ₽)", [c["title"], roundi(fine)])
 
 
 func _make_offer(sim: Simulation) -> void:
@@ -123,7 +123,7 @@ func _make_offer(sim: Simulation) -> void:
 		"snow":
 			o.merge({"title": "Расчистка перевала", "dur": 45.0, "reward": float(sim.rng.randi_range(26, 40))})
 	offers.append(o)
-	sim.log_event("info", "Новый контракт: %s (%d тыс. ₽)" % [o["title"], roundi(o["reward"])])
+	sim.log_event("info", "Новый контракт: %s (%d тыс. ₽)", [o["title"], roundi(o["reward"])])
 
 
 func accept(sim: Simulation, id: int) -> bool:
@@ -134,7 +134,7 @@ func accept(sim: Simulation, id: int) -> bool:
 			offers.erase(o)
 			o["left"] = o["dur"]
 			active.append(o)
-			sim.log_event("info", "Контракт взят: %s" % o["title"])
+			sim.log_event("info", "Контракт взят: %s", [o["title"]])
 			return true
 	return false
 

@@ -39,10 +39,10 @@ func set_mode(m: String) -> void:
 
 func refresh(sim: Simulation) -> void:
 	_quiet.set_pressed_no_signal(sim.quiet)
-	_dummy.text = "Пустые фуры: %d тыс." % int(Simulation.DUMMY_COST) if sim.dummy_cd <= 0.0 else "Фуры через %d с" % ceili(sim.dummy_cd)
+	_dummy.text = Loc.t("Пустые фуры: %d тыс.") % int(Simulation.DUMMY_COST) if sim.dummy_cd <= 0.0 else Loc.t("Фуры через %d с") % ceili(sim.dummy_cd)
 	_dummy.disabled = not sim.can_dummy()
-	_tarp.text = "Брезент: %d тыс." % int(Simulation.TARP_COST) if sim.intel.tarp <= 0.0 else "Накрыто, %d с" % ceili(sim.intel.tarp)
+	_tarp.text = Loc.t("Брезент: %d тыс.") % int(Simulation.TARP_COST) if sim.intel.tarp <= 0.0 else Loc.t("Накрыто, %d с") % ceili(sim.intel.tarp)
 	_tarp.disabled = not sim.can_tarp()
 	_plane.visible = sim.level_of("runway") > 0
-	_plane.text = "Принять борт" if sim.runway_cd <= 0.0 else "Борт через %d с" % ceili(sim.runway_cd)
+	_plane.text = "Принять борт" if sim.runway_cd <= 0.0 else Loc.t("Борт через %d с") % ceili(sim.runway_cd)
 	_plane.disabled = not sim.can_land()
