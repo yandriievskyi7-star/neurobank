@@ -13,6 +13,7 @@ signal act_begun(act: int)
 
 const SHAFT := 4 # столбец ствола
 const TICK := 1.0 # залы и люди считаются раз в секунду
+const CRYS_KEEP := 50.0 # столько кристаллов камеры не трогают: они нужны стройке
 const LVL: Array[float] = [0.0, 1.0, 1.7, 2.8, 4.4, 7.0]
 const COST: Array[float] = [0.0, 1.0, 1.9, 3.8, 7.5, 15.0] # материалы на уровень
 const PRICE: Array[float] = [0.0, 1.0, 2.6, 8.0, 30.0, 110.0] # деньги на уровень
@@ -162,6 +163,15 @@ func _fill(rng: RandomNumberGenerator) -> void:
 		for n in plan[l]:
 			var at: int = free.pop_at(rng.randi() % free.size())
 			find[at] = "note"
+	# Рудник нужен по сюжету, поэтому жилы на нужных глубинах есть всегда.
+	for from in [5, 10]:
+		var spots: Array = range(_i(from, 0), _i(from + 5, 0)).filter(func(i: int) -> bool: return i % DeepData.COLS != SHAFT and find[i] != "note")
+		var have := spots.filter(func(i: int) -> bool: return find[i] == "ore").size()
+		while have < 2:
+			var at: int = spots[rng.randi() % spots.size()]
+			if find[at] != "ore":
+				find[at] = "ore"
+				have += 1
 	# Первый горизонт приучает смотреть на породу: тайник рядом со стволом.
 	find[_i(1, SHAFT + 1)] = "cache"
 
@@ -422,6 +432,28 @@ func buy(sim: Simulation, n: String) -> bool:
 	stock[n] += supply_size()
 	sim.traffic.hidden_in(sim)
 	sim.traffic.hidden_in(sim)
+	return true
+
+
+## Продажа излишков: втрое дешевле заказа, зато сразу. Выручает, когда деньги кончились, а склад полон.
+const SELL := {"mat": 0.5, "food": 0.35, "ore": 0.5, "alloy": 1.2, "crys": 4.0}
+const SELL_SUS := 2.0
+
+
+func sell_size(n: String) -> float:
+	return roundf(supply_size() * {"alloy": 0.25, "crys": 0.1}.get(n, 1.0))
+
+
+func sell_price(n: String) -> float:
+	return roundf(sell_size(n) * SELL[n])
+
+
+func sell(sim: Simulation, n: String) -> bool:
+	if stock[n] < sell_size(n) or sim.quiet:
+		return false
+	stock[n] -= sell_size(n)
+	sim.economy.money += sell_price(n)
+	sim.intel.suspicion = minf(95.0, sim.intel.suspicion + SELL_SUS)
 	return true
 
 
@@ -703,7 +735,7 @@ func _worth(sim: Simulation, r: Dictionary) -> float:
 	var kind: String = r["kind"]
 	var out: Dictionary = DeepData.ROOMS[kind]["out"] if DeepData.ROOMS[kind].has("out") else {}
 	for n: String in DeepData.ROOMS[kind].get("use", {}):
-		if stock.has(n) and stock[n] <= 5.0 and rates[n] <= 0.0:
+		if stock.has(n) and n != "crys" and stock[n] <= 5.0 and rates[n] <= 0.0:
 			return 0.15 # нет сырья
 	var v := 1.0
 	match kind:
@@ -895,11 +927,15 @@ func refresh(sim: Simulation) -> void:
 			if n == "rock":
 				if sim.economy.pile < 1.0:
 					v *= 0.55
+			elif n == "crys":
+				if stock[n] <= CRYS_KEEP:
+					v *= 0.4
 			elif stock[n] <= 0.0:
 				v = 0.0
 		if v > 0.0:
 			for n in use:
-				rates[n] -= use[n] * v
+				if n != "crys" or stock[n] > CRYS_KEEP:
+					rates[n] -= use[n] * v
 		for n in d["out"]:
 			var add: float = d["out"][n] * v * (1.0 + k("work")) * (1.0 + 0.1 * (number - 30))
 			match n:
@@ -1468,6 +1504,8 @@ func troubles(sim: Simulation) -> Array:
 		out.append([Loc.t("Еды на %d с") % int(stock["food"] / -rates["food"] * 60.0), "warn"])
 	if unpaid:
 		out.append([Loc.t("Нечем платить людям"), "bad"])
+	if sim.economy.money < 15.0 and SELL.keys().any(func(n: String) -> bool: return stock[n] > maxf(cap() * 0.5, sell_size(n))):
+		out.append([Loc.t("Деньги кончаются, а запасы есть: продайте излишки в «Делах»"), "info"])
 	if sim.power_demand() > sim.power_capacity() + 0.5:
 		out.append([Loc.t("Не хватает энергии: %d МВт") % ceili(sim.power_demand() - sim.power_capacity()), "bad"])
 	if water > pumping():

@@ -67,7 +67,20 @@ func think() -> void:
 				break
 
 
+## Задание просит постройку наверху: копит на неё, как и написано игроку.
+func _surf() -> String:
+	var id: String = DeepStory.QUESTS[r.quest]["goal"].get("surf", "") if r.quest < DeepStory.QUESTS.size() else ""
+	return id if id != "" and s.level_of(id) == 0 and not s.is_building(id) else ""
+
+
 func _surface() -> void:
+	if s.economy.money < 30.0 + 40.0 * r.chapter():
+		for n: String in DeepRules.SELL:
+			if r.stock[n] > maxf(r.sell_size(n) * 2.5, r.cap() * 0.5) and r.sell(s, n):
+				did()
+				break
+	if _surf() != "" and s.start_build(_surf()):
+		did()
 	var ev := s.intel.event
 	var q: bool = not ev.is_empty() and (ev["phase"] == "active" or ev["t"] < 6.0) and s.intel.suspicion > 25.0
 	if q != s.quiet:
@@ -170,7 +183,7 @@ func _need() -> Array:
 		out.append("vent")
 	if r.quest < DeepStory.QUESTS.size():
 		var g: Dictionary = DeepStory.QUESTS[r.quest]["goal"]
-		if g.has("room") and r.room_count(g["room"]) == 0:
+		if g.has("room") and r.room_count(g["room"]) == 0 and r.has(DeepData.ROOMS[g["room"]].get("tech", "")):
 			out.append(g["room"])
 		if g.has("staff") and r.beds() < g["staff"]:
 			out.append("quarters")
@@ -186,9 +199,14 @@ func _need() -> Array:
 
 
 func _rooms() -> void:
+	if _surf() != "":
+		return
 	if r.sites() >= r.max_sites():
 		return
 	for kind in _need():
+		# Полупустых залов хватает: нужны люди, а не стены.
+		if DeepData.ROOMS[kind]["crew"] != "" and r.rooms.filter(func(x: Dictionary) -> bool: return x["kind"] == kind and r.assigned(x["id"]).size() < r.slots(x)).size() > 1:
+			continue
 		var up := {}
 		for x in r.rooms:
 			if x["kind"] == kind and x["lvl"] > 0 and x["lvl"] < 5 and not r.building(x) and (up.is_empty() or x["lvl"] < up["lvl"]):
@@ -197,7 +215,7 @@ func _rooms() -> void:
 		for low in [false, true]: # сначала там, где есть воздух
 			for f in r.depth():
 				for c in DeepData.COLS:
-					if target.is_empty() and r.spot(kind, f, c) >= 0 and (not DeepData.ROOMS[kind].has("on") or r.find[DeepRules._i(f, r.spot(kind, f, c))] == "ore") and (low or f < r.air()):
+					if target.is_empty() and r.spot(kind, f, c) >= 0 and (not DeepData.ROOMS[kind].has("on") or r.find[DeepRules._i(f, r.spot(kind, f, c))] == "ore") and (low or f < r.air()) and (kind == "mine" or low or r.find[DeepRules._i(f, c)] != "ore"):
 						target = {"f": f, "c": c}
 		var new_ok := not target.is_empty() and r.room_reason(s, kind, target["f"], target["c"]) == ""
 		var up_ok := not up.is_empty() and r.upgrade_reason(s, up) == ""
@@ -239,12 +257,14 @@ func _dig() -> void:
 				continue
 			var what := r.find[DeepRules._i(f, c)] if r.known[DeepRules._i(f, c)] else ""
 			var score: float = {"note": 9.0, "cache": 5.0, "crys": 5.0, "cave": 3.0, "ore": 4.0, "water": -4.0, "gas": -3.0}.get(what, 0.0) - f * 0.1
+			if g.get("room", "") == "mine" and what == "ore":
+				score += 9.0
 			if g.has("notes") and r.find[DeepRules._i(f, c)] == "note":
 				score += 5.0
 			if score > v:
 				v = score
 				best = Vector2i(f, c)
-	if best.x >= 0 and (room < 4 or v > 2.0 or g.has("dug") or g.has("notes")):
+	if best.x >= 0 and (room < 4 or v > 2.0 or g.has("dug") or g.has("notes") or g.get("room", "") == "mine"):
 		r.dig(s, best.x, best.y)
 		did()
 	elif (room < 4 or g.has("notes")) and r.dig_reason(s, r.depth(), DeepRules.SHAFT) == "":

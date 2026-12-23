@@ -323,6 +323,17 @@ func _deals(root: VBoxContainer) -> void:
 		_live.append(func() -> void:
 			b.text = Loc.t("%s +%d за %s тыс. $") % [Loc.t(DeepData.STOCK_NAMES[n]), int(rules.supply_size()), Loc.num(rules.supply_cost(n))]
 			b.disabled = sim.quiet or sim.economy.money < rules.supply_cost(n) or rules.stock[n] >= rules.cap())
+	right.add_child(HSeparator.new())
+	right.add_child(UiKit.label("Продать излишки", 15, UiKit.INK, true))
+	right.add_child(UiKit.para(Loc.t("Дёшево, зато сразу. Каждый покупатель запомнит дорогу: подозрение +%d%%.") % int(DeepRules.SELL_SUS), 12))
+	for n: String in DeepRules.SELL:
+		if rules.made[n] <= 0.0:
+			continue
+		var b := UiKit.button("", func() -> void: rules.sell(sim, n))
+		right.add_child(b)
+		_live.append(func() -> void:
+			b.text = Loc.t("%s −%d за %s тыс. $") % [Loc.t(DeepData.STOCK_NAMES[n]), int(rules.sell_size(n)), Loc.num(rules.sell_price(n))]
+			b.disabled = sim.quiet or rules.stock[n] < rules.sell_size(n))
 
 
 func _group(parent: Control, a: Dictionary) -> void:

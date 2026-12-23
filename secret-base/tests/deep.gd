@@ -77,6 +77,7 @@ func _story() -> void:
 		var s := Simulation.new(f, "", LevelDef.DEEP)
 		var r: DeepRules = s.rules
 		check(r.find.count("note") == 25, "зерно %d: 25 записей в породе" % f)
+		check(r.find.slice(45, 90).count("ore") > 1 and r.find.slice(90, 135).count("ore") > 1, "зерно %d: жилы для рудника есть" % f)
 
 
 func _rules() -> void:
@@ -109,6 +110,13 @@ func _rules() -> void:
 	s.advance(0.2)
 	check(not s.over and r.raids == 1 and r.stock["mat"] < 90.0 and r.lock > 0.0 and "raid" in r.pending, "сто процентов подозрения — облава, а не конец")
 	r.pending.clear()
+	r.stock["mat"] = 100.0
+	var cash := s.economy.money
+	check(r.sell(s, "mat") and s.economy.money > cash and r.stock["mat"] == 40.0 and not r.sell(s, "ore"), "излишки продаются, чего нет — нет")
+	s.economy.money = 9000.0
+	r.assign(s, r.staff[0], 0)
+	r.reshuffle(s)
+	check(r.staff[0]["room"] != 0, "расстановка находит место каждому")
 	check(r.away_gain(s, 60.0).is_empty(), "за минуту отсутствия ничего не положено")
 	r.rates["sci"] = 0.0
 	s.economy.money = 0.0

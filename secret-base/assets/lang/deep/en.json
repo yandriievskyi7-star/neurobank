@@ -64,7 +64,6 @@
  "Своя техника: вылазки быстрее и удачнее.": "Your own vehicles: expeditions are faster and luckier.",
  "удача вылазок +%d%%": "expedition luck +%d%%",
  "Кристаллическая камера": "Crystal chamber",
- "Кристаллы здесь поют, а приборы пишут. Очень много науки.": "Here crystals sing and instruments write it down. A great deal of science.",
  "Реактор": "Reactor",
  "Хватит на целый город. Работает только с людьми у пульта.": "Enough for a whole city. Works only with people at the console.",
  "Камера эха": "Echo chamber",
@@ -909,5 +908,10 @@
  "Получить: %s": "Obtain: %s",
  "Каждый встанет туда, где он сильнее и нужнее": "Everyone takes the post where they are strong and needed",
  "Переставить всех": "Reassign everyone",
- "Снимет всех с мест и расставит заново под то, чего базе не хватает": "Takes everyone off their posts and places them anew, where the base needs it most"
+ "Снимет всех с мест и расставит заново под то, чего базе не хватает": "Takes everyone off their posts and places them anew, where the base needs it most",
+ "Продать излишки": "Sell the surplus",
+ "Дёшево, зато сразу. Каждый покупатель запомнит дорогу: подозрение +%d%%.": "Cheap but instant. Every buyer remembers the road: suspicion +%d%%.",
+ "%s −%d за %s тыс. $": "%s −%d for $%sk",
+ "Деньги кончаются, а запасы есть: продайте излишки в «Делах»": "Money is running out but the stores are full: sell the surplus in “Affairs”",
+ "Кристаллы здесь поют, а приборы пишут. Очень много науки. Последние 50 кристаллов не трогает и работает тогда тише.": "Here crystals sing and instruments write it down. A great deal of science. It never touches the last 50 crystals and then works more quietly."
 }
