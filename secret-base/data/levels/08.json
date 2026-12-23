@@ -1,0 +1,98 @@
+{
+	"biome": "forest",
+	"name": "Лесопилка",
+	"brief": "Лесопилка кормит стройку и сама же раскрывает её. Остановите рубку вовремя и вложитесь в питомник: лесник ходит пешком.",
+	"seed": 129,
+	"shape": {
+		"body": 22,
+		"peak2": [
+			-20,
+			-18,
+			9
+		]
+	},
+	"rules": "forest",
+	"evidence": [
+		"clearing",
+		"spoil",
+		"traffic",
+		"heat",
+		"jam",
+		"entrance",
+		"tracks",
+		"grid"
+	],
+	"need": {
+		"warehouse": 1,
+		"barracks": 1,
+		"canteen": 1,
+		"medbay": 1,
+		"generator": 1,
+		"exchanger": 1
+	},
+	"max_levels": {
+		"crusher": 1
+	},
+	"pool": [
+		"satellite",
+		"drone",
+		"ranger"
+	],
+	"final": [
+		"ranger",
+		"satellite",
+		"ranger"
+	],
+	"ev_k": {
+		"clearing": 1.6
+	},
+	"bal": {
+		"road_cap": 0.85,
+		"start_money": 170
+	},
+	"stars": [
+		[
+			{
+				"stat": "peak",
+				"max": 45
+			}
+		],
+		[
+			{
+				"stat": "peak",
+				"max": 32
+			}
+		]
+	],
+	"hints": [
+		{
+			"until": {
+				"started": "sawmill"
+			},
+			"text": "Процент полога стоит 6 тысяч. Соблазн велик, но ниже 60% проплешину заметят все."
+		},
+		{
+			"until": {
+				"started": "nursery"
+			},
+			"text": "Рубку включают и останавливают кнопкой внизу. Питомник возвращает лес, начните его заранее."
+		}
+	],
+	"items": [
+		"warehouse",
+		"barracks",
+		"canteen",
+		"medbay",
+		"generator",
+		"camo",
+		"garage",
+		"exchanger",
+		"snowplow",
+		"logistics",
+		"sto",
+		"crusher",
+		"sawmill",
+		"nursery"
+	],
+	"profile": "normal"
+}

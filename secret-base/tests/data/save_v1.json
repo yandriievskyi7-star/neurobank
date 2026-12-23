@@ -1,0 +1,173 @@
+{
+	"builds": [
+		{
+			"dur": 34.0,
+			"id": "warehouse",
+			"rock": 55.0,
+			"sent": 0,
+			"t": 3.0000000000000013,
+			"trucks": 4
+		}
+	],
+	"dummy_cd": 0.0,
+	"economy": {
+		"active": [],
+		"gravel_rate": 21.067394517945246,
+		"money": 767.2334112077616,
+		"next_id": 3,
+		"next_offer": 29.43275451660122,
+		"offers": [
+			{
+				"done": 0.0,
+				"dur": 80.0,
+				"expires": 50.90000000000044,
+				"id": 2,
+				"need": 0.0,
+				"reward": 27.0,
+				"title": "Сервис автопарка",
+				"type": "service"
+			}
+		],
+		"pile": 3.7529411764705936
+	},
+	"intel": {
+		"by_cause": {
+			"entrance": 2.7440000000000118
+		},
+		"event": {
+
+		},
+		"evidence": {
+			"entrance": 1.0,
+			"grid": 0.0,
+			"heat": 0.0,
+			"jam": 0.0,
+			"spoil": 0.0,
+			"tracks": 0.0,
+			"traffic": 0.0
+		},
+		"final": false,
+		"final_queue": [],
+		"heat": 3.999999998638123,
+		"last_type": "",
+		"next_event": 12.000000000001947,
+		"suspicion": 2.844000000000035,
+		"tarp": 0.0
+	},
+	"landing_seen": false,
+	"lawyer_cd": 0.0,
+	"lawyer_n": 0,
+	"levels": {
+		"barracks": 0,
+		"camo": 0,
+		"canteen": 0,
+		"command": 0,
+		"crusher": 1,
+		"exchanger": 0,
+		"garage": 0,
+		"generator": 0,
+		"hangar": 0,
+		"logistics": 0,
+		"medbay": 0,
+		"runway": 0,
+		"snowplow": 0,
+		"sto": 1,
+		"tunnel": 0,
+		"warehouse": 0
+	},
+	"log": [
+		{
+			"args": [],
+			"kind": "info",
+			"t": 0.0,
+			"text": "Проходка штольни закончена. Начните с легального дохода и маскировки входа"
+		},
+		{
+			"args": [
+				"СТО и дорожный сервис",
+				1
+			],
+			"kind": "info",
+			"t": 0.0,
+			"text": "Стройка: %s, ур. %d"
+		},
+		{
+			"args": [
+				"Камнедробилка",
+				1
+			],
+			"kind": "info",
+			"t": 0.0,
+			"text": "Стройка: %s, ур. %d"
+		},
+		{
+			"args": [
+				"Ремонт обочин",
+				22
+			],
+			"kind": "info",
+			"t": 12.099999999999973,
+			"text": "Новый контракт: %s (%d тыс. $)"
+		},
+		{
+			"args": [
+				"СТО и дорожный сервис",
+				1
+			],
+			"kind": "good",
+			"t": 20.000000000000014,
+			"text": "Готово: %s, ур. %d"
+		},
+		{
+			"args": [
+				"Камнедробилка",
+				1
+			],
+			"kind": "good",
+			"t": 22.000000000000043,
+			"text": "Готово: %s, ур. %d"
+		},
+		{
+			"args": [
+				"Сервис автопарка",
+				27
+			],
+			"kind": "info",
+			"t": 74.00000000000007,
+			"text": "Новый контракт: %s (%d тыс. $)"
+		},
+		{
+			"args": [
+				"Склад",
+				1
+			],
+			"kind": "info",
+			"t": 94.99999999999888,
+			"text": "Стройка: %s, ур. %d"
+		}
+	],
+	"next_accident": 147.00000000000017,
+	"next_snow": 102.00000000000557,
+	"over": false,
+	"quiet": false,
+	"rng_seed": "5",
+	"rng_state": "6417281657001979131",
+	"runway_cd": 0.0,
+	"runway_time": 0.0,
+	"saved_at": "2026-12-23 15:13:39",
+	"snow": 0.0,
+	"snowing": 0.0,
+	"time": 97.9999999999987,
+	"traffic": {
+		"activity": 0.0,
+		"drift": 0.0,
+		"in": 0,
+		"load": 0.6923076923076923,
+		"out": 0,
+		"out_acc": 0.0,
+		"pending": [],
+		"supply": 0.0
+	},
+	"version": 1,
+	"won": false
+}

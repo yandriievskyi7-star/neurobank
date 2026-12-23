@@ -1,0 +1,88 @@
+{
+	"biome": "forest",
+	"name": "Просека",
+	"brief": "Кроны прячут базу с воздуха, но каждая стройка наверху вырубает лес. Выберите немногое, остальное уведите вниз.",
+	"seed": 112,
+	"rules": "forest",
+	"params": {
+		"goal": 60
+	},
+	"evidence": [
+		"clearing",
+		"spoil",
+		"traffic",
+		"jam",
+		"entrance",
+		"tracks",
+		"grid"
+	],
+	"need": {
+		"warehouse": 1,
+		"barracks": 1,
+		"canteen": 1
+	},
+	"max_levels": {
+		"nursery": 1
+	},
+	"pool": [
+		"satellite",
+		"drone"
+	],
+	"final": [
+		"satellite",
+		"drone"
+	],
+	"ev_k": {
+		"clearing": 1.6
+	},
+	"bal": {
+		"road_cap": 0.85,
+		"start_money": 200
+	},
+	"stars": [
+		[
+			{
+				"stat": "canopy",
+				"min": 70
+			}
+		],
+		[
+			{
+				"stat": "canopy",
+				"min": 75
+			},
+			{
+				"stat": "nursery",
+				"max": 0
+			}
+		]
+	],
+	"hints": [
+		{
+			"until": {
+				"started": "sto"
+			},
+			"text": "СТО и логистика вырубят 7 и 6% полога за уровень, маскировка 2%. Нужно сохранить 60%."
+		},
+		{
+			"until": {
+				"built": "warehouse"
+			},
+			"text": "Под густым пологом спутник почти не видит отвал и вход. Лес сам отрастает на 1% в день."
+		}
+	],
+	"items": [
+		"warehouse",
+		"barracks",
+		"canteen",
+		"medbay",
+		"camo",
+		"garage",
+		"snowplow",
+		"logistics",
+		"sto",
+		"crusher",
+		"nursery"
+	],
+	"profile": "normal"
+}

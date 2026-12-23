@@ -1,0 +1,113 @@
+{
+	"biome": "forest",
+	"name": "Тропа лесника",
+	"brief": "Лесник видит только то, мимо чего проложена тропа. Решите, какую улику держать чистой, и ведите его туда.",
+	"seed": 146,
+	"shape": {
+		"body": 26,
+		"peak2": [
+			24,
+			-12,
+			12
+		],
+		"notch": [
+			4,
+			6
+		]
+	},
+	"rules": "forest",
+	"params": {
+		"trail": true,
+		"look": 4
+	},
+	"start_levels": {
+		"warehouse": 1,
+		"barracks": 1
+	},
+	"evidence": [
+		"clearing",
+		"spoil",
+		"traffic",
+		"jam",
+		"entrance",
+		"tracks",
+		"grid"
+	],
+	"need": {
+		"garage": 1,
+		"hangar": 1
+	},
+	"max_levels": {
+		"sawmill": 1,
+		"crusher": 1
+	},
+	"pool": [
+		"ranger",
+		"drone"
+	],
+	"final": [
+		"ranger",
+		"ranger"
+	],
+	"ev_k": {
+		"clearing": 1.8,
+		"spoil": 4.0
+	},
+	"bal": {
+		"road_cap": 0.85,
+		"gap_min": 65,
+		"gap_max": 85,
+		"start_money": 220
+	},
+	"stars": [
+		[
+			{
+				"stat": "reroutes",
+				"max": 3
+			},
+			{
+				"stat": "peak",
+				"max": 45
+			}
+		],
+		[
+			{
+				"stat": "reroutes",
+				"max": 2
+			},
+			{
+				"stat": "peak",
+				"max": 25
+			}
+		]
+	],
+	"hints": [
+		{
+			"until": {
+				"started": "camo"
+			},
+			"text": "Тропа сейчас идёт мимо отвала. Лесник видит улику у тропы вчетверо лучше, зато остальных не видит совсем."
+		},
+		{
+			"until": {
+				"started": "hangar"
+			},
+			"text": "Перед ангаром уведите тропу от отвала: породы будет больше ста тонн."
+		}
+	],
+	"items": [
+		"hangar",
+		"warehouse",
+		"barracks",
+		"canteen",
+		"camo",
+		"garage",
+		"snowplow",
+		"logistics",
+		"sto",
+		"crusher",
+		"sawmill",
+		"nursery"
+	],
+	"profile": "normal"
+}

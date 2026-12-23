@@ -1,0 +1,61 @@
+; Engine configuration file.
+config_version=5
+
+[application]
+
+config/name="Объект-30: Под горой"
+config/description="3D Secret Base Tycoon & Cover-Up Management"
+config/version="0.1.0"
+run/main_scene="res://scenes/main.tscn"
+config/features=PackedStringArray("4.6", "Forward Plus")
+config/use_custom_user_dir=true
+config/custom_user_dir_name="Object30"
+boot_splash/bg_color=Color(0.075, 0.086, 0.1, 1)
+boot_splash/show_image=false
+config/icon="res://assets/icon.svg"
+
+[autoload]
+
+SteamBridge="*res://scripts/platform/steam_bridge.gd"
+
+[display]
+
+window/size/viewport_width=1600
+window/size/viewport_height=900
+window/stretch/mode="canvas_items"
+window/stretch/aspect="expand"
+
+[internationalization]
+
+locale/include_text_server_data=true
+
+[rendering]
+
+anti_aliasing/quality/msaa_3d=2
+lights_and_shadows/directional_shadow/size=4096
+lights_and_shadows/directional_shadow/soft_shadow_filter_quality=3
+environment/ssao/quality=2
+environment/defaults/default_clear_color=Color(0.13, 0.15, 0.175, 1)
+
+[shader_globals]
+
+clip_z={
+"type": "float",
+"value": 80.0
+}
+tunnel_hole={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+snow_amount={
+"type": "float",
+"value": 0.0
+}
+scan_mix={
+"type": "float",
+"value": 0.0
+}
+sweep_x={
+"type": "float",
+"value": -999.0
+}

@@ -1,0 +1,118 @@
+name: Object-30 Windows check
+
+# Настоящая Windows: тесты, сборка .exe, проверка Defender, запуск и снимки.
+on:
+  workflow_dispatch:
+  push:
+    branches: ["claude/**"]
+    paths: ["secret-base/**", ".github/workflows/object30-windows.yml"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: object30-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  GODOT: 4.6.3-stable
+  TEMPLATES: 4.6.3.stable
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 25
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/cache@v4
+        id: cache
+        with:
+          path: C:\godot
+          key: godot-${{ env.GODOT }}-win
+
+      - name: Godot and templates
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: |
+          $b = "https://github.com/godotengine/godot/releases/download/$env:GODOT"
+          New-Item -ItemType Directory -Force C:\godot | Out-Null
+          curl.exe -sSfL -o e.zip "$b/Godot_v$($env:GODOT)_win64.exe.zip"
+          curl.exe -sSfL -o t.zip "$b/Godot_v$($env:GODOT)_export_templates.tpz"
+          7z e e.zip -oC:\godot -y | Out-Null
+          7z e t.zip -oC:\godot\templates templates/version.txt templates/windows_release_x86_64.exe templates/windows_release_x86_64_console.exe -y | Out-Null
+
+      - name: Import
+        run: |
+          $t = "$env:APPDATA\Godot\export_templates\$env:TEMPLATES"
+          New-Item -ItemType Directory -Force $t | Out-Null
+          Copy-Item C:\godot\templates\* $t
+          & "C:\godot\Godot_v$($env:GODOT)_win64_console.exe" --headless --path secret-base --import 2>&1 | Out-Host
+
+      - name: Tests on Windows
+        run: |
+          [Console]::OutputEncoding = [Text.Encoding]::UTF8
+          $g = "C:\godot\Godot_v$($env:GODOT)_win64_console.exe"
+          foreach ($a in @(@("run_tests.gd","unit"), @("ui_click.gd",""), @("soak.gd",""), @("saves.gd",""), @("windows.gd",""), @("world.gd",""), @("loc.gd",""), @("same.gd",""), @("levels.gd","data"), @("cpu.gd",""), @("deep.gd","unit"), @("deep.gd","ui"))) {
+            $out = & $g --headless --path secret-base -s "res://tests/$($a[0])" -- $a[1] 2>&1 | ForEach-Object { "$_" }
+            $code = $LASTEXITCODE
+            $out | Out-Host
+            $sum = ($out | Select-String "ИТОГ|мс" | ForEach-Object { $_.Line }) -join "; "
+            Write-Host "::notice title=$($a[0])::exit $code. $sum"
+            if ($code -ne 0) { exit 1 }
+          }
+
+      - name: Export .exe
+        run: |
+          New-Item -ItemType Directory -Force secret-base\build\windows | Out-Null
+          & "C:\godot\Godot_v$($env:GODOT)_win64_console.exe" --headless --path secret-base --export-release Windows 2>&1 | Select-Object -Last 5 | Out-Host
+          Get-ChildItem secret-base\build\windows | Out-Host
+
+      - name: Microsoft Defender scan
+        run: |
+          # На серверах GitHub диски исключены из проверки: снимаем исключения.
+          (Get-MpPreference).ExclusionPath | ForEach-Object { if ($_) { Remove-MpPreference -ExclusionPath $_ } }
+          $mp = "$env:ProgramFiles\Windows Defender\MpCmdRun.exe"
+          & $mp -SignatureUpdate 2>&1 | Select-Object -Last 2 | Out-Host
+          # Контроль: безвредный тестовый образец EICAR обязан быть найден.
+          $e = [Text.Encoding]::ASCII.GetString([Convert]::FromBase64String("WDVPIVAlQEFQWzRcUFpYNTQoUF4pN0NDKTd9JEVJQ0FSLVNUQU5EQVJELUFOVElWSVJVUy1URVNULUZJTEUhJEgrSCo="))
+          New-Item -ItemType Directory -Force C:\eicar | Out-Null
+          try { [IO.File]::WriteAllText("C:\eicar\t.com", $e) } catch {}
+          & $mp -Scan -ScanType 3 -File C:\eicar -DisableRemediation 2>&1 | Out-Host
+          $control = $LASTEXITCODE
+          & $mp -Scan -ScanType 3 -File "$PWD\secret-base\build\windows" -DisableRemediation 2>&1 | Tee-Object -Variable scan | Out-Host
+          $game = $LASTEXITCODE
+          $h = (Get-ChildItem secret-base\build\windows -File | ForEach-Object { "$($_.Name) $((Get-FileHash $_.FullName).Hash.ToLower())" }) -join ", "
+          Write-Host "::notice title=SHA256::$h"
+          $v = (Get-MpComputerStatus).AntivirusSignatureVersion
+          Write-Host "::notice title=Defender::game exit $game (0 = clean), control EICAR exit $control (2 = detected), signatures $v. $($scan -join ' ')"
+          if ($game -ne 0) { exit 1 }
+          exit 0
+
+      - name: Run the game
+        run: |
+          $bad = $false
+          foreach ($d in @("default", "d3d12", "opengl3")) {
+            $dir = "$PWD\bench\$d"
+            New-Item -ItemType Directory -Force $dir | Out-Null
+            $a = @("--resolution", "1280x720", "--audio-driver", "Dummy", "--log-file", "$dir\log.txt")
+            if ($d -ne "default") { $a += @("--rendering-driver", $d) }
+            $a += @("--", "--bench", $dir, "4")
+            $p = Start-Process secret-base\build\windows\Object30.exe -ArgumentList $a -PassThru
+            if (-not $p.WaitForExit(150000)) { $p.Kill(); $state = "timeout" } else { $state = "exit $($p.ExitCode)" }
+            $r = if (Test-Path "$dir\bench.json") { (Get-Content "$dir\bench.json" -Raw | ConvertFrom-Json | ConvertTo-Json -Compress -Depth 5) } else { "no bench.json" }
+            $log = if (Test-Path "$dir\log.txt") { (Get-Content "$dir\log.txt" | Where-Object { $_ -match "ERROR|WARN|Vulkan|D3D12|OpenGL" } | Select-Object -First 8) -join " | " } else { "" }
+            Write-Host "::notice title=Run $d::$state. $r. $log"
+            if ($d -eq "default" -and $r -eq "no bench.json") { $bad = $true }
+          }
+          if ($bad) { exit 1 }
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: object30-windows
+          path: |
+            secret-base/build/windows
+            bench
