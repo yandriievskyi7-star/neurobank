@@ -50,13 +50,16 @@ func _story() -> void:
 	print("Сюжет")
 	var late: PackedStringArray = []
 	var notes := 0
+	var deep := 0
 	for q: Dictionary in DeepStory.QUESTS:
 		var g: Dictionary = q["goal"]
 		if g.has("room") and _tech_act(DeepData.ROOMS[g["room"]].get("tech", "")) > q["act"]:
 			late.append("%s: %s" % [q["title"], g["room"]])
 		if g.has("depth") and _tech_act(DeepData.LAYERS[DeepData.layer(g["depth"] - 1)]["tech"]) > q["act"]:
 			late.append("%s: горизонт %d" % [q["title"], g["depth"]])
-		if g.has("dug") and g["dug"] > (mini(30, 5 * q["act"] + 5) * DeepData.COLS) - 35:
+		deep = maxi(deep, g.get("depth", 0))
+		# Хватает девяти десятых участков на горизонтах, до которых уже дошёл сюжет.
+		if g.has("dug") and g["dug"] > maxi(deep, 3) * (DeepData.COLS - 1) * 0.9:
 			late.append("%s: участков %d" % [q["title"], g["dug"]])
 		if g.has("notes"):
 			notes = g["notes"]

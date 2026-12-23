@@ -267,5 +267,5 @@ func _dig() -> void:
 	if best.x >= 0 and (room < 4 or v > 2.0 or g.has("dug") or g.has("notes") or g.get("room", "") == "mine"):
 		r.dig(s, best.x, best.y)
 		did()
-	elif (room < 4 or g.has("notes")) and r.dig_reason(s, r.depth(), DeepRules.SHAFT) == "":
+	elif (room < 4 or g.has("notes") or g.has("dug")) and r.dig_reason(s, r.depth(), DeepRules.SHAFT) == "":
 		r.dig(s, r.depth(), DeepRules.SHAFT)
