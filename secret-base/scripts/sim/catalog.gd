@@ -37,15 +37,15 @@ const ITEMS := {
 		"name": "Лесной питомник", "group": "cover", "requires": [], "hidden": false,
 		"desc": "Высаживает взрослые деревья там, где их срубила стройка.",
 		"levels": [
-			{"cost": 45, "time": 18, "rock": 0, "trucks": 0, "power": 0, "upkeep": 1, "effect": "Полог растёт ещё на 4% в день"},
-			{"cost": 70, "time": 24, "rock": 0, "trucks": 0, "power": 0, "upkeep": 1, "effect": "Полог растёт ещё на 4% в день быстрее"},
+			{"cost": 45, "time": 18, "rock": 0, "trucks": 0, "power": 0, "upkeep": 1, "effect": "Полог растёт на 4% в день быстрее"},
+			{"cost": 70, "time": 24, "rock": 0, "trucks": 0, "power": 0, "upkeep": 1, "effect": "Ещё +4% полога в день"},
 		],
 	},
 	"hangar": {
 		"name": "Ангар", "group": "base", "requires": ["warehouse"], "hidden": true,
 		"desc": "Главный зал на отметке −30 м: техника, краны, ворота.",
 		"levels": [
-			{"cost": 170, "time": 66, "rock": 130, "trucks": 9, "power": 5, "upkeep": 4, "effect": "Главный зал базы, +10% готовности"},
+			{"cost": 170, "time": 66, "rock": 130, "trucks": 9, "power": 5, "upkeep": 4, "effect": "Главный зал базы"},
 			{"cost": 150, "time": 45, "rock": 20, "trucks": 6, "power": 3, "upkeep": 2, "effect": "Второй борт и мостовой кран; груз с трассы ускоряет стройку сильнее"},
 		],
 	},

@@ -33,7 +33,14 @@ func _ready() -> void:
 	_list.size_flags_horizontal = SIZE_EXPAND_FILL
 	_list.add_theme_constant_override("separation", 6)
 	sc.add_child(_list)
-	for id in Catalog.ORDER:
+
+
+## Новая партия: на каждом уровне свой набор объектов.
+func setup(sim: Simulation) -> void:
+	for id in _cards:
+		_cards[id]["root"].queue_free()
+	_cards.clear()
+	for id: String in sim.level["items"]:
 		_cards[id] = _card(id)
 	show_group("legal")
 
@@ -62,6 +69,8 @@ func _card(id: String) -> Dictionary:
 	name_l.clip_text = true
 	name_l.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	head.add_child(name_l)
+	var goal := UiKit.label("", 12, UiKit.AMBER, true)
+	head.add_child(goal)
 	var lvl := UiKit.label("", 12, UiKit.DIM)
 	head.add_child(lvl)
 	var info := UiKit.para("", 12)
@@ -75,7 +84,7 @@ func _card(id: String) -> Dictionary:
 	root.gui_input.connect(func(e: InputEvent) -> void:
 		if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT:
 			picked.emit(id))
-	return {"root": root, "lvl": lvl, "info": info, "bar": pb, "stop": stop, "btn": b, "sel": null}
+	return {"root": root, "lvl": lvl, "goal": goal, "info": info, "bar": pb, "stop": stop, "btn": b, "sel": null}
 
 
 func refresh(sim: Simulation, selected: String) -> void:
@@ -93,8 +102,13 @@ func refresh(sim: Simulation, selected: String) -> void:
 			c["sel"] = id == selected
 			c["root"].add_theme_stylebox_override("panel", UiKit.style(UiKit.RAISED if c["sel"] else Color(1, 1, 1, 0.035), UiKit.AMBER if c["sel"] else UiKit.LINE, 10))
 		var lv := sim.level_of(id)
-		var mx := Catalog.max_level(id)
+		var mx := sim.max_level(id)
 		c["lvl"].text = "%d / %d" % [lv, mx]
+		# В свободной игре нужны все залы, там отметки только мешали бы.
+		var need := int(sim.level["need"].get(id, 0)) if sim.level["id"] > 0 else 0
+		c["goal"].visible = need > 0
+		c["goal"].text = "✓" if lv >= need else Loc.t("цель: %d") % need
+		c["goal"].add_theme_color_override("font_color", UiKit.GOOD if lv >= need else UiKit.AMBER)
 		var b := sim.build_of(id)
 		c["bar"].visible = not b.is_empty()
 		c["btn"].visible = b.is_empty() and lv < mx

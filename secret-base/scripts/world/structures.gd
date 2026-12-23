@@ -9,6 +9,7 @@ const PADS := {
 	"logistics": [Rect2(80, -35, 28, 25), Color(0.29, 0.295, 0.30)],
 	"sto": [Rect2(-108, -29, 28, 19), Color(0.27, 0.275, 0.285)],
 	"crusher": [Rect2(56, -47, 25, 19), Color(0.37, 0.345, 0.31)],
+	"sawmill": [Rect2(84, -53.5, 26, 15), Color(0.31, 0.255, 0.18)],
 }
 
 
@@ -24,6 +25,8 @@ static func build(id: String, lvl: int, view: WorldView) -> Node3D:
 		"runway": _runway(root)
 		"sto": _sto(root, lvl)
 		"crusher": _crusher(root, lvl, view)
+		"sawmill": _sawmill(root, lvl, view)
+		"nursery": _nursery(root, lvl)
 	return root
 
 
@@ -300,6 +303,69 @@ static func _sto(root: Node3D, lvl: int) -> void:
 	if lvl > 2:
 		sign_text(root, "МОТЕЛЬ «ПЕРЕВАЛ»", Vector3(2.0, 7.9, -7.9), 1.0, Color(1.0, 0.78, 0.45))
 	Interiors.lamp(root, Vector3(-6.5, 3.4, 4.6), Color(1.0, 0.9, 0.75), 9.0, 1.5)
+
+
+## Навес с пилой, штабеля брёвен и досок; второй уровень — ещё навес и кран.
+static func _sawmill(root: Node3D, lvl: int, view: WorldView) -> void:
+	var k := Kit.new()
+	for i in lvl:
+		k.at(Vector3(-5.5 + i * 11.5, 0, -1.6))
+		for x in [-4.2, 0.0, 4.2]:
+			for z in [-2.4, 2.4]:
+				k.box("wood", Vector3(x, 1.9, z), Vector3(0.3, 3.8, 0.3))
+		k.prism("steel" if i else "red", Vector3(0, 4.6, 0), Vector3(6.4, 1.6, 9.6), Vector3(0, 90, 0))
+		k.box("steel", Vector3(0, 1.0, 0), Vector3(7.4, 0.3, 1.5))
+		for x in [-3.0, 3.0]:
+			k.box("dark", Vector3(x, 0.45, 0), Vector3(0.3, 0.9, 1.3))
+		k.cyl("wood", Vector3(-1.6, 1.5, 0), 0.42, 4.2, "x", 9)
+		var saw := Kit.new()
+		saw.cyl("grey", Vector3.ZERO, 1.0, 0.07, "z", 20)
+		saw.box("dark", Vector3.ZERO, Vector3(1.5, 0.14, 0.12))
+		view.spinners.append({"node": saw.put(root, Vector3(-4.6 + i * 11.5, 1.6, -1.1)), "axis": Vector3.BACK, "speed": 11.0})
+	k.at(Vector3.ZERO)
+	# Брёвна пирамидой и доски на прокладках.
+	for s in (2 if lvl == 1 else 3):
+		for row in 3:
+			for i in 4 - row:
+				k.cyl("wood" if (i + row) % 2 else "dirt", Vector3(-8.0 + s * 7.2, 0.42 + row * 0.7, 3.2 + i * 0.84 + row * 0.42), 0.42, 5.6, "x", 8)
+	for s in lvl + 1:
+		for row in 4:
+			k.box("sand" if row % 2 else "wood", Vector3(8.6 - s * 0.2, 0.3 + row * 0.42, 1.4 + s * 2.4), Vector3(4.6, 0.3, 1.8))
+	building(k, Vector3(-10.0, 0, -4.8), Vector3(3.4, 2.7, 2.6), "green", "grey")
+	k.box("g_window", Vector3(-10.0, 1.6, -3.47), Vector3(1.2, 0.8, 0.05))
+	k.cone("sand", Vector3(1.2, 0.9, -5.0), 1.8, 0.1, 1.8, Vector3.ZERO, 10)
+	if lvl > 1:
+		k.box("yellow", Vector3(0.2, 3.6, 5.0), Vector3(0.4, 7.2, 0.4))
+		k.beam("yellow", Vector3(-4.0, 7.2, 5.0), Vector3(6.4, 7.6, 5.0), 0.35)
+		k.box("dark", Vector3(4.8, 5.8, 5.0), Vector3(0.08, 3.2, 0.08))
+		k.cyl("wood", Vector3(4.8, 4.1, 5.0), 0.4, 4.2, "z", 8)
+	k.put(root)
+	sign_text(root, "ЛЕСОПИЛКА", Vector3(-5.5, 3.1, 1.0), 0.95)
+
+
+## Гряды с саженцами: мелкие впереди, подросшие сзади.
+static func _nursery(root: Node3D, lvl: int) -> void:
+	var k := Kit.new()
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 9
+	for z in (3 if lvl == 1 else 5):
+		var y := 3.6 - z * 2.0
+		k.box("dirt", Vector3(-1.5, 0.14, y), Vector3(15.0, 0.28, 1.2))
+		for i in 11:
+			var h := 0.7 + z * 0.35 + rng.randf() * 0.3
+			k.cone("plant" if (i + z) % 3 else "green", Vector3(-8.4 + i * 1.4, 0.2 + h * 0.6, y), h * 0.42, 0.0, h * 1.3, Vector3.ZERO, 6)
+	for x in ([7.8] if lvl == 1 else [7.8, -7.0]):
+		var c := Vector3(x, 0, 0.6 if x > 0.0 else -6.6)
+		k.box("greenhouse", c + Vector3(0, 1.0, 0), Vector3(3.6, 2.0, 7.0 if x > 0.0 else 2.6))
+		k.box("plant", c + Vector3(0, 0.5, 0), Vector3(2.6, 0.8, 6.0 if x > 0.0 else 1.8))
+		for s in [-1.8, 0.0, 1.8]:
+			k.box("white", c + Vector3(s, 2.05, 0), Vector3(0.12, 0.12, 7.0 if x > 0.0 else 2.6))
+	k.cyl("teal", Vector3(8.4, 3.1, -4.4), 1.1, 1.8, "y", 14)
+	for x in [-0.7, 0.7]:
+		for z in [-0.7, 0.7]:
+			k.box("steel", Vector3(8.4 + x, 1.1, -4.4 + z), Vector3(0.16, 2.2, 0.16))
+	k.put(root)
+	sign_text(root, "ПИТОМНИК", Vector3(7.8, 2.6, 4.2), 0.7)
 
 
 static func _crusher(root: Node3D, lvl: int, view: WorldView) -> void:

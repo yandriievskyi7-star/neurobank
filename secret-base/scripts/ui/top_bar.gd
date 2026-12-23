@@ -4,6 +4,7 @@ extends PanelContainer
 
 signal speed_picked(index: int)
 signal menu_pressed
+signal goal_pressed
 
 var _money: Label
 var _income: Label
@@ -35,6 +36,13 @@ func _ready() -> void:
 	_ready_bar = UiKit.bar(8)
 	UiKit.tint(_ready_bar, UiKit.INFO)
 	r.add_child(_ready_bar)
+	# Щелчок по готовности открывает карточку уровня с целями.
+	r.mouse_filter = MOUSE_FILTER_STOP
+	r.mouse_default_cursor_shape = CURSOR_POINTING_HAND
+	r.tooltip_text = "Цели уровня"
+	r.gui_input.connect(func(e: InputEvent) -> void:
+		if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT:
+			goal_pressed.emit())
 
 	var q := _column(row, 260)
 	q.size_flags_horizontal = SIZE_EXPAND_FILL

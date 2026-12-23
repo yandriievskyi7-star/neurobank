@@ -1,6 +1,7 @@
 extends SceneTree
 ## Все языки: полнота перевода, подстановки, знаки в шрифтах, вёрстка интерфейса.
-## godot --headless --path . -s res://tests/loc.gd
+## godot --headless --path . -s res://tests/loc.gd [-- play|text|panels|levels [начало конец]]
+## Части независимы, их можно гонять одновременно; без аргумента идут все.
 
 var _bad := {}
 var _re := RegEx.create_from_string("[А-Яа-яЁё]")
@@ -11,6 +12,8 @@ func _initialize() -> void:
 
 
 func _scan(n: Node, where: String) -> void:
+	if Loc._cur in ["ru", "uk"]: # здесь кириллица и должна быть
+		return
 	var texts: Array[String] = []
 	if n is Label or n is Button or n is Label3D or n is RichTextLabel:
 		texts.append(n.text)
@@ -28,8 +31,27 @@ func _run() -> void:
 	var main: Node = load("res://scenes/main.tscn").instantiate()
 	root.add_child(main)
 	await process_frame
-	Loc.setup("en")
 	main.set_process(false)
+	var args := OS.get_cmdline_user_args()
+	var part := args[0] if args.size() > 0 else ""
+	if part in ["", "play"]:
+		await _play(main)
+	if part in ["", "text"]:
+		_text(main)
+	if part in ["", "panels"]:
+		await _layout(main)
+	if part in ["", "levels"]:
+		await _levels(main, args[1].to_int() if args.size() > 2 else 0, args[2].to_int() if args.size() > 2 else 99)
+	for k in _bad:
+		print("НЕТ ПЕРЕВОДА (%s): %s" % [_bad[k], (k as String).replace("\n", " | ").left(160)])
+	print("ИТОГ: ", "все проверки прошли" if _bad.is_empty() else "без перевода %d" % _bad.size())
+	main.queue_free()
+	await process_frame
+	quit(0 if _bad.is_empty() else 1)
+
+
+func _play(main: Node) -> void:
+	Loc.setup("en")
 	main.world.sync()
 	main.hud.screens.show_start()
 	_scan(main, "старт")
@@ -74,6 +96,9 @@ func _run() -> void:
 	_scan(main, "настройки")
 	main.hud.screens._ask_new()
 	_scan(main, "вопрос")
+
+
+func _text(main: Node) -> void:
 	for text: String in ["Свернуть", "Развернуть", "Скрыть", FloatPanel.HINT, "Быстрое сохранение", ": файл повреждён", ": из более новой версии игры",
 			"Сохранение сделано в более новой версии игры", "Партия окончена, сохранять нечего"]:
 		if not Loc.EN.has(text):
@@ -114,13 +139,20 @@ func _run() -> void:
 		for m in RegEx.create_from_string("log_event\\(\"\\w+\", \"([^\"]+)\"").search_all(src):
 			if not Loc.EN.has(m.get_string(1)):
 				_bad[m.get_string(1)] = "журнал"
-	await _layout(main)
-	for k in _bad:
-		print("НЕТ ПЕРЕВОДА (%s): %s" % [_bad[k], (k as String).replace("\n", " | ").left(160)])
-	print("ИТОГ: ", "все проверки прошли" if _bad.is_empty() else "без перевода %d" % _bad.size())
-	main.queue_free()
-	await process_frame
-	quit(0 if _bad.is_empty() else 1)
+	# Тексты уровней и правил места: каждая русская строка обязана быть в списке.
+	for id in range(1, LevelDef.COUNT + 1):
+		var d := LevelDef.by_id(id)
+		for text: String in [d["name"], d["brief"]] + d["hints"].map(func(h: Dictionary) -> String: return h["text"]):
+			if not Loc.EN.has(text):
+				_bad[text] = "уровень %d" % id
+	for path in ["res://scripts/sim/level_def.gd", "res://scripts/sim/biomes/forest.gd", "res://scripts/sim/biomes/pass.gd", "res://scripts/ui/screens.gd"]:
+		for line in FileAccess.get_file_as_string(path).split("\n"):
+			line = line.get_slice(" # ", 0)
+			if line.strip_edges().begins_with("#"):
+				continue
+			for m in RegEx.create_from_string("\"([^\"]*[А-Яа-я][^\"]*)\"").search_all(line):
+				if not Loc.EN.has(m.get_string(1)):
+					_bad[m.get_string(1)] = path.get_file()
 
 
 ## Панели на 1600x900 не вылезают за экран и не налезают друг на друга.
@@ -163,6 +195,53 @@ func _layout(main: Node) -> void:
 				await process_frame
 			_check_rects({"экран": main.hud.screens._panel}, code + "/" + screen)
 		main.hud.screens.close()
+
+
+## Экраны кампании и панели уровней: на каждом языке свой набор уровней, вместе проверены все.
+func _levels(main: Node, from: int, to: int) -> void:
+	root.size = Vector2i(1600, 900)
+	Campaign.file = "user://loc_campaign_%d.json" % from
+	Campaign.forget()
+	for i in range(1, LevelDef.COUNT + 1):
+		Campaign.data()["stars"][str(i)] = 2
+	var codes := Loc.LANGS.keys()
+	for n in range(from, mini(to, codes.size())):
+		Loc.setup(codes[n])
+		main.hud.refresh(main.sim, "", 1) # в игре это делает каждый кадр
+		main.world.sync()
+		main.hud.screens.show_map("start")
+		for i in 3:
+			await process_frame
+		_check_rects({"экран": main.hud.screens._panel}, codes[n] + "/карта")
+		_scan(main, "карта")
+		for id in range(1, LevelDef.COUNT + 1):
+			main.hud.screens.show_level(id, "map")
+			for i in 2:
+				await process_frame
+			_check_rects({"экран": main.hud.screens._panel}, "%s/карточка %d" % [codes[n], id])
+			_scan(main, "карточка")
+		for id: int in [1 + n % 12, 9 if n % 2 else 11]:
+			var s := Simulation.new(3, "", id)
+			for i: String in s.level["items"]:
+				s.levels[i] = 1
+			main.start_with(s)
+			s.intel.event = {"type": s.level["pool"][0], "phase": "active", "t": 9.0, "dur": 18.0, "acc": {}}
+			for i in 4:
+				main.hud.refresh(s, "", 1)
+				await process_frame
+			var h: Node = main.hud
+			var rects := {"верх": h.top, "низ": h.bottom, "стройка": h.build, "справа": h.side, "событие": h._banner}
+			if h._hint.visible:
+				rects["подсказка"] = h._hint
+			_check_rects(rects, "%s/уровень %d" % [codes[n], id])
+			_scan(main, "уровень")
+			s.finish(true)
+			for i in 3:
+				await process_frame
+			_check_rects({"экран": main.hud.screens._panel}, "%s/итог %d" % [codes[n], id])
+			_scan(main, "итог")
+	for f in [Campaign.file, Campaign.file + ".bak"]:
+		DirAccess.remove_absolute(f)
 
 
 func _check_rects(rects: Dictionary, where: String) -> void:

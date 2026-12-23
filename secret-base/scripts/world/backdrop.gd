@@ -61,6 +61,7 @@ func _rings() -> void:
 	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
 	var mat := ShaderMaterial.new()
 	mat.shader = load("res://shaders/terrain_far.gdshader")
+	Layout.paint(mat)
 	m.surface_set_material(0, mat)
 	var mi := MeshInstance3D.new()
 	mi.mesh = m
@@ -99,7 +100,7 @@ func _forest() -> void:
 		# Чем дальше, тем реже, зато крупнее.
 		if rng.randf() > lerpf(1.0, 0.35, smoothstep(60.0, 330.0, out)):
 			continue
-		if n.get_noise_2d(x * 0.9 + 700.0, z * 0.9) + 0.16 < rng.randf_range(-0.05, 0.5):
+		if n.get_noise_2d(x * 0.9 + 700.0, z * 0.9) + 0.16 + float(Layout.biome["trees"]) < rng.randf_range(-0.05, 0.5):
 			continue
 		var h := Layout.height(x, z)
 		if h > 46.0 or absf(Layout.height(x + 3.0, z) - h) > 3.0:

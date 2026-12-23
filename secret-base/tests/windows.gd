@@ -167,6 +167,18 @@ func _run() -> void:
 				ok = ok and view.encloses(c.get_global_rect())
 			ok = ok and not b.get_global_rect().intersects(main.hud.bottom.get_global_rect()) and not s.get_global_rect().intersects(main.hud.bottom.get_global_rect())
 			check(ok, "%s, %d%%, %s: всё помещается (%s)" % [item[0], item[1] * 100, code, view.size - Vector2(2, 2)])
+	# Уровень с двумя своими кнопками на самом узком экране.
+	root.size = Vector2i(1280, 720)
+	main.hud.screens.ui_scale = 1.25
+	main._fit_scale()
+	var lv := Simulation.new(1, "", 9)
+	lv.levels["sawmill"] = 1
+	main.start_with(lv)
+	for code: String in Loc.LANGS:
+		Loc.setup(code)
+		await _settle()
+		var bar := (main.hud.bottom as Control).get_global_rect()
+		check(Rect2(Vector2(-1, -1), main.hud._root.get_viewport_rect().size + Vector2(2, 2)).encloses(bar), "%s: кнопки уровня помещаются (%d)" % [code, bar.size.x])
 	main.hud.reset_layout()
 	root.content_scale_factor = 1.0
 	print("ИТОГ: %s" % ("все проверки прошли" if failed == 0 else "ошибок: %d" % failed))

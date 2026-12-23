@@ -16,7 +16,7 @@ for line in pathlib.Path(sys.argv[1]).read_text("utf8").splitlines():
         for t in tables.values():
             t.pop(line[1:].replace("\\n", "\n"), None)
         continue
-    key, *rest = [p.strip(" ").replace("\\n", "\n") for p in line.split("¦")]
+    key, *rest = [p.replace("\\n", "\n") for p in line.split("¦")]
     if len(rest) != len(LANGS) or not all(rest):
         print("переводов", len(rest), "вместо", len(LANGS), ":", key)
         bad += 1

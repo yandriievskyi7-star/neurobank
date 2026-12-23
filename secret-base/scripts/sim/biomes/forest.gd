@@ -122,7 +122,7 @@ func actions(sim: Simulation) -> Array:
 	var out: Array = []
 	var p: Dictionary = sim.level["params"]
 	if sim.level_of("sawmill") > 0:
-		out.append({"id": "cut", "name": "Рубка леса", "state": "идёт" if cutting else "стоит", "args": [], "ok": true, "on": cutting,
+		out.append({"id": "cut", "name": "Рубка леса", "state": "идёт рубка" if cutting else "остановлена", "args": [], "ok": true, "on": cutting,
 			"tip": "Лесопилка продаёт полог: деньги сейчас, вырубка потом"})
 	if p.get("trail", false):
 		var cost := sim.economy.money >= TRAIL_COST

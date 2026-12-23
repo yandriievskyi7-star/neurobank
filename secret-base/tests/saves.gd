@@ -61,6 +61,17 @@ func _run() -> void:
 	var s := SaveStore.load_slot("test")
 	check(s != null and is_equal_approx(s.intel.evidence["entrance"], good["intel"]["evidence"]["entrance"]), "улики восстановлены из файла")
 	check(SaveStore.save("test", s) and FileAccess.file_exists(SaveStore.path("test") + ".bak"), "прежний файл остаётся запасным")
+	# Файл записан прежней игрой до кампании.
+	var v1: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://tests/data/save_v1.json"))
+	check(int(v1["version"]) == 1 and not v1.has("level"), "образец сделан версией 1")
+	_put("test", v1)
+	var old := SaveStore.load_slot("test")
+	check(old != null and int(old.level["id"]) == 0 and is_equal_approx(old.economy.money, v1["economy"]["money"]) and old.levels["sto"] == 1 and old.builds.size() == 1, "партия версии 1 открывается со всем построенным")
+	if old != null:
+		old.advance(60.0)
+		check(old.levels["warehouse"] == 1 and SaveStore.save("test", old) and SaveStore.load_slot("test") != null, "и продолжается, и сохраняется заново")
+	_put("test", good)
+	SaveStore.save("test", s)
 	var f := FileAccess.open(SaveStore.path("test"), FileAccess.WRITE)
 	f.store_string("{обрыв")
 	f.close()

@@ -10,6 +10,9 @@ var bypass_old: Node3D
 var bypass_marks: Node3D # разметка объезда: с тоннелем он закрыт
 var bypass_shut: Node3D
 var far: Backdrop
+var _woods: Array[MultiMeshInstance3D] = [] # живой лес у базы, первыми стоят самые дальние от делянки
+var _gone: MultiMeshInstance3D # пни или голые стволы на месте срубленных, в обратном порядке
+var _leafy: MultiMeshInstance3D
 var _pads: Array[Vector4] = []
 var _pad_colors: Array[Vector4] = []
 
@@ -29,6 +32,8 @@ func _ready() -> void:
 func _shader(file: String) -> ShaderMaterial:
 	var m := ShaderMaterial.new()
 	m.shader = load("res://shaders/%s.gdshader" % file)
+	if file == "terrain":
+		Layout.paint(m)
 	return m
 
 
@@ -38,15 +43,17 @@ func _terrain() -> void:
 	var verts := PackedVector3Array()
 	var norms := PackedVector3Array()
 	var idx := PackedInt32Array()
+	# Высоты с запасом в клетку: наклоны берутся из них же.
+	var w := nx + 2
+	var hs := PackedFloat32Array()
+	for j in nz + 2:
+		for i in w:
+			hs.append(Layout.height(-Layout.HALF_X + (i - 1) * Layout.CELL, -Layout.HALF_Z + (j - 1) * Layout.CELL))
 	for j in nz:
 		for i in nx:
-			var x := -Layout.HALF_X + i * Layout.CELL
-			var z := -Layout.HALF_Z + j * Layout.CELL
-			verts.append(Vector3(x, Layout.height(x, z), z))
-			var e := Layout.CELL
-			norms.append(Vector3(
-				Layout.height(x - e, z) - Layout.height(x + e, z), 2.0 * e,
-				Layout.height(x, z - e) - Layout.height(x, z + e)).normalized())
+			var q := (j + 1) * w + i + 1
+			verts.append(Vector3(-Layout.HALF_X + i * Layout.CELL, hs[q], -Layout.HALF_Z + j * Layout.CELL))
+			norms.append(Vector3(hs[q - 1] - hs[q + 1], 2.0 * Layout.CELL, hs[q - w] - hs[q + w]).normalized())
 	for j in nz - 1:
 		for i in nx - 1:
 			var a := j * nx + i
@@ -222,20 +229,57 @@ func _forest() -> void:
 	var noise := Layout.noise()
 	var trees: Array[Transform3D] = []
 	var rocks: Array[Transform3D] = []
-	for i in 5200:
+	var b := Layout.biome
+	for i in int(b["tries"]):
 		var x := rng.randf_range(-Layout.HALF_X + 2, Layout.HALF_X - 2)
 		var z := rng.randf_range(-Layout.HALF_Z + 2, Layout.HALF_Z - 2)
+		# Сначала дешёвые отказы: высота и маска дорог стоят дорого.
+		var wood := noise.get_noise_2d(x * 1.6 + 700.0, z * 1.6) + 0.12 + float(b["trees"]) > rng.randf_range(-0.05, 0.55)
+		var stone := rng.randf() < 0.10
+		if not wood and not stone:
+			continue
 		var h := Layout.height(x, z)
 		var steep := absf(Layout.height(x + 1.5, z) - h) + absf(Layout.height(x, z + 1.5) - h)
 		var open := Layout.flat_mask(x, z)
 		var t := Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3.ONE * rng.randf_range(0.7, 1.35)), Vector3(x, h - 0.15, z))
-		var density := noise.get_noise_2d(x * 1.6 + 700.0, z * 1.6) + 0.12
-		if h < 15.0 and steep < 2.6 and open > 0.97 and density > rng.randf_range(-0.05, 0.55):
+		if wood and h < b["high"] and steep < b["steep"] and open > 0.97:
 			trees.append(t)
-		elif steep > 0.9 and steep < 4.0 and rng.randf() < 0.10 and open > 0.9:
+		elif stone and steep > 0.9 and steep < 4.0 and open > 0.9:
 			rocks.append(t)
-	_scatter(_tree_mesh(), trees)
 	_scatter(_rock_mesh(), rocks)
+	if Layout.biome_id != "forest":
+		_scatter(_tree_mesh(), trees)
+		return
+	# Рубят от делянки: просека растёт пятном, а не редеет равномерно.
+	var keyed: Array = trees.map(func(t: Transform3D) -> Array: return [t.origin.distance_to(Layout.CLEARING) + rng.randf() * 110.0, t, rng.randf() < b["birch"]])
+	keyed.sort_custom(func(p: Array, q: Array) -> bool: return p[0] > q[0])
+	var firs: Array[Transform3D] = []
+	var leafy: Array[Transform3D] = []
+	var cut: Array[Transform3D] = []
+	for t in keyed:
+		(leafy if t[2] else firs).append(t[1])
+		cut.push_front(t[1])
+	_leafy = _scatter(_birch_mesh(), leafy)
+	_woods = [_scatter(_tree_mesh(), firs), _leafy]
+	_gone = _scatter(_bare_mesh() if Layout.shape.get("birch", 0.0) > 0.5 else _stump_mesh(), cut)
+
+
+## Сколько леса стоит, доля 0..1.
+func set_canopy(k: float) -> void:
+	for w in _woods:
+		w.multimesh.visible_instance_count = roundi(w.multimesh.instance_count * _stand(k))
+	if _gone:
+		_gone.multimesh.visible_instance_count = roundi(_gone.multimesh.instance_count * (1.0 - _stand(k)))
+
+
+## Просека у делянки занимает полкарты уже на половине полога, поэтому на глаз лес убывает медленнее числа.
+func _stand(k: float) -> float:
+	return pow(k, 0.55)
+
+
+func set_autumn(k: float) -> void:
+	if _leafy:
+		(_leafy.material_override as ShaderMaterial).set_shader_parameter("leaf", Vector4(0.52, 0.27, 0.05, k))
 
 
 func _scatter(mesh: Mesh, items: Array[Transform3D]) -> MultiMeshInstance3D:
@@ -262,6 +306,64 @@ func _tree_mesh() -> Mesh:
 	_cone(st, 3.0, 0.68, 1.7, 0.0, Color(0.15, 0.23, 0.145))
 	st.generate_normals()
 	return st.commit()
+
+
+func _birch_mesh() -> Mesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	st.set_smooth_group(-1)
+	_cone(st, 0.0, 0.16, 2.0, 0.12, Color(0.52, 0.51, 0.47), 5)
+	_blob(st, Vector3(0, 3.0, 0), 1.25, 1.55, Color(0.150, 0.235, 0.085))
+	_blob(st, Vector3(0.55, 2.3, 0.3), 0.8, 0.8, Color(0.125, 0.205, 0.075))
+	st.generate_normals()
+	return st.commit()
+
+
+func _stump_mesh() -> Mesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	st.set_smooth_group(-1)
+	_cone(st, 0.0, 0.34, 0.6, 0.28, Color(0.22, 0.155, 0.10))
+	_cone(st, 0.6, 0.28, 0.02, 0.0, Color(0.52, 0.38, 0.22))
+	st.generate_normals()
+	return st.commit()
+
+
+func _bare_mesh() -> Mesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	st.set_smooth_group(-1)
+	_cone(st, 0.0, 0.16, 4.2, 0.03, Color(0.50, 0.48, 0.44), 5)
+	for i in 4:
+		var a := i * 2.4
+		var y := 1.6 + i * 0.5
+		var d := Vector3(cos(a), 0.9, sin(a)) * 1.1
+		var n := Vector3(-sin(a), 0, cos(a)) * 0.07
+		st.set_color(Color(0.36, 0.33, 0.29))
+		for p in [Vector3(0, y, 0) - n, Vector3(0, y, 0) + n, Vector3(0, y, 0) + d, Vector3(0, y, 0) + n, Vector3(0, y, 0) - n, Vector3(0, y, 0) + d]:
+			st.add_vertex(p)
+	st.generate_normals()
+	return st.commit()
+
+
+## Гранёная крона: пояса по шесть граней.
+func _blob(st: SurfaceTool, c: Vector3, r: float, h: float, color: Color) -> void:
+	st.set_color(color)
+	var rows := [-1.0, -0.45, 0.35, 1.0]
+	for j in 3:
+		for i in 6:
+			var q: Array[Vector3] = []
+			for e: Array in [[i, j], [i + 1, j], [i + 1, j + 1], [i, j + 1]]:
+				var y: float = rows[e[1]]
+				var a := TAU * (float(e[0]) + 0.5 * (int(e[1]) % 2)) / 6.0
+				var w := sqrt(maxf(0.0, 1.0 - y * y)) * r
+				q.append(c + Vector3(cos(a) * w, y * h, sin(a) * w))
+			if j < 2:
+				for p in [q[0], q[1], q[2], q[0], q[2], q[3]]:
+					st.add_vertex(p)
+			else:
+				for p in [q[0], q[1], q[2]]:
+					st.add_vertex(p)
 
 
 func _rock_mesh() -> Mesh:

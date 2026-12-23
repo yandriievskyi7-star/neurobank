@@ -68,6 +68,9 @@ func _init(seed_value: int = 0, profile := "", level_id := 0) -> void:
 		rng.seed = seed_value
 	for id in level["items"]:
 		levels[id] = int(level["start_levels"].get(id, 0))
+	if level["snow"] is Dictionary: # на перевале зима с первой секунды
+		snow = 1.0
+		next_snow = float(level["snow"]["off"])
 	rules.setup(self)
 	log_event("info", "Проходка штольни закончена. Начните с легального дохода и маскировки входа")
 

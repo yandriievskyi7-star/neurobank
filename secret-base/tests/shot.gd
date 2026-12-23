@@ -30,7 +30,7 @@ func _run() -> void:
 		main._auto = false
 		main.set_quality(1)
 		_setup(main, name)
-		for i in (12 if name == "smoke" else 2):
+		for i in (40 if name.ends_with("_fire") else 12 if name == "smoke" else 2):
 			await process_frame
 		if name == "plane":
 			main.sim.runway_time = 13.0
@@ -46,8 +46,21 @@ func _setup(main: Node, name: String) -> void:
 	if name == "langs":
 		main.hud.screens.show_languages("start")
 		return
+	if name in ["map", "card8", "card6"]:
+		Campaign.file = "user://shot_campaign.json"
+		Campaign.forget()
+		for i in range(1, 9):
+			Campaign.data()["stars"][str(i)] = [3, 2, 3, 1, 2, 2, 3, 0][i - 1]
+		if name == "map":
+			main.hud.screens.show_map("start")
+		else:
+			main.hud.screens.show_level(name.trim_prefix("card").to_int(), "map")
+		return
 	if name == "menu":
 		main.hud.screens.show_start()
+		return
+	if name.begins_with("lv"):
+		_level(main, name)
 		return
 	var s := Simulation.new(3)
 	var lv: Dictionary = {} if name == "start" else (LEVELS_MID if name.get_slice("_", 0) in ["mid", "scan", "drone", "lose", "far", "smoke", "lift", "adit"] else LEVELS_FULL)
@@ -120,6 +133,53 @@ func _setup(main: Node, name: String) -> void:
 		_aim(main, Vector3(0, 0, 0), 400.0, 60.0, 14.0)
 	if name == "mid":
 		main.select("tunnel")
+
+
+## lv8, lv8_top, lv8_far, lv8_new: уровень кампании, построено всё нужное; new — самое начало.
+func _level(main: Node, name: String) -> void:
+	var id := name.trim_prefix("lv").get_slice("_", 0).to_int()
+	var how := name.get_slice("_", 1) if "_" in name else ""
+	var s := Simulation.new(3, "", id)
+	if how != "new":
+		for i: String in s.level["items"]:
+			if i in s.level["need"] or i in ["sto", "camo", "crusher", "sawmill", "nursery", "exchanger"]:
+				s.levels[i] = s.max_level(i)
+		s.time = 60.0 * (6.4 if id != 10 else 6.2)
+		s.economy.pile = 60.0
+		if s.rules is ForestRules:
+			s.rules.canopy = 58.0
+			s.rules.risk = 71.0
+	var t := Time.get_ticks_msec()
+	main.start_with(s)
+	print("  %s: сцена построена за %d мс" % [name, Time.get_ticks_msec() - t])
+	if how != "new":
+		s.intel.event = {"type": s.level["pool"].back(), "phase": "active", "t": 9.0, "dur": 20.0, "acc": {}}
+	if how in ["top", "fire"]:
+		main.world.rig.set_mode("surface", true)
+	if how == "scan":
+		main.world.rig.set_mode("scan", true)
+	if how == "fire":
+		s.rules.fires += 1
+	for i in 30:
+		main.world.step(0.1, 0.1)
+	if how in ["win", "lose"]:
+		Campaign.file = "user://shot_campaign.json"
+		s.intel.by_cause = {"clearing": 41.0, "traffic": 27.0, "heat": 19.0, "entrance": 8.0}
+		s.stats["peak"] = 41.0
+		s.finish(how == "win")
+	if how == "goal":
+		main.hud.screens.show_level(id, "game", s)
+	if how == "site":
+		main.world.rig.set_mode("surface", true)
+		_aim(main, Vector3(88, 2, -48), 75.0, 20.0, 30.0)
+	if how == "nur":
+		main.world.rig.set_mode("surface", true)
+		_aim(main, Vector3(-74, 2, -50), 75.0, -20.0, 30.0)
+	if how == "fire":
+		_aim(main, Vector3(66, 6, -50), 130.0, 20.0, 25.0)
+	if how == "far":
+		main.world.rig.set_mode("surface", true)
+		_aim(main, Vector3(0, 0, 0), 400.0, 40.0, 18.0)
 
 
 func _aim(main: Node, target: Vector3, dist: float, yaw: float, pitch: float) -> void:

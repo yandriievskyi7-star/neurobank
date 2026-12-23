@@ -26,6 +26,10 @@ var _mini_name: Label
 var _mini_stop: Label
 var _mini_btn: Button
 var _mini_id := ""
+var _hint := PanelContainer.new() # подсказка уровня над нижней панелью
+var _hint_l: Label
+var _hint_text := ""
+var _hint_off := "" # подсказка, которую игрок закрыл
 
 
 func _ready() -> void:
@@ -63,6 +67,7 @@ func _ready() -> void:
 		_tabs[f] = b
 	_make_banner()
 	_make_mini()
+	_make_hint()
 	_root.add_child(screens)
 	get_viewport().size_changed.connect(_settle)
 	_settle()
@@ -157,6 +162,40 @@ func _make_mini() -> void:
 	row.add_child(UiKit.button("Показать", func() -> void: side.focus_pressed.emit(_mini_id)))
 
 
+func _make_hint() -> void:
+	_play.add_child(_hint)
+	_hint.visible = false
+	_hint.add_theme_stylebox_override("panel", UiKit.style(UiKit.PANEL, Color(UiKit.AMBER, 0.55), 10))
+	var row := HBoxContainer.new()
+	_hint.add_child(row)
+	_hint_l = UiKit.para("", 14, UiKit.INK)
+	_hint_l.custom_minimum_size.x = 560
+	_hint_l.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	row.add_child(_hint_l)
+	row.add_child(UiKit.icon_button("close", func() -> void:
+		_hint_off = _hint_text
+		_hint.visible = false, "Скрыть"))
+
+
+func _refresh_hint(sim: Simulation) -> void:
+	_hint_text = "" if sim.over else LevelDef.hint(sim)
+	_hint.visible = _hint_text != "" and _hint_text != _hint_off and not mini_card.visible
+	if not _hint.visible:
+		return
+	_hint_l.text = _hint_text
+	_hint.size = Vector2.ZERO
+	var view := _root.get_viewport_rect().size
+	_hint.position = Vector2((view.x - _hint.size.x) * 0.5, bottom.position.y - _hint.size.y - 12.0)
+
+
+## Новая партия: окна собираются под уровень.
+func setup(sim: Simulation) -> void:
+	_hint_off = ""
+	build.setup(sim)
+	side.reset(sim)
+	bottom.setup(sim)
+
+
 func _refresh_mini(sim: Simulation, selected: String) -> void:
 	_mini_id = selected
 	mini_card.visible = selected != "" and side.mode != FloatPanel.Mode.OPEN
@@ -200,6 +239,7 @@ func refresh(sim: Simulation, selected: String, speed_index: int) -> void:
 	side.refresh(sim, selected)
 	bottom.refresh(sim)
 	_refresh_mini(sim, selected)
+	_refresh_hint(sim)
 	(_tabs[side].get_node("Dot") as Panel).visible = side.news(sim)
 	_refresh_banner(sim)
 
@@ -225,7 +265,7 @@ func _refresh_banner(sim: Simulation) -> void:
 	UiKit.tint(_banner_bar, UiKit.BAD if live else UiKit.AMBER)
 	var hits: Array[String] = []
 	for k in Intel.EVENTS[ev["type"]]["weights"]:
-		var v: float = sim.intel._lift_visible(sim) if k == "lift" else sim.intel.evidence[k]
+		var v := sim.intel.seen(sim, ev["type"], k)
 		if v > 0.08:
 			hits.append(Loc.low(Loc.t(Intel.INFO[k]["name"])))
 	_banner_sub.text = Loc.t("Сейчас увидят: ") + ", ".join(hits) if not hits.is_empty() else "Сейчас смотреть не на что"

@@ -15,6 +15,40 @@ func _initialize() -> void:
 	_run.call_deferred()
 
 
+## Рельеф каждого уровня: дороги и площадки ровные, над тоннелем и вентиляцией хватает горы.
+func _relief() -> void:
+	for id in range(1, LevelDef.COUNT + 1):
+		var d := LevelDef.by_id(id)
+		Layout.use(d)
+		var bad: Array[String] = []
+		var roof := INF
+		for x in range(-38, 39, 2):
+			for z in range(-12, 1, 2):
+				roof = minf(roof, Layout.height(x, z))
+		if roof < Layout.TUNNEL_H + 1.0:
+			bad.append("свод тоннеля %.1f" % roof)
+		var vent := minf(Layout.height(Layout.VENT_X, -1.0), Layout.height(Layout.VENT_X, 0.0))
+		if vent < 13.0:
+			bad.append("вентиляция %.1f" % vent)
+		for x in range(-232, 233, 2):
+			if absi(x) > 56 and Layout.height(x, Layout.ROAD_Z) > 0.05:
+				bad.append("дорога %d" % x)
+		for p in Layout.bypass_points():
+			for s in [-4.0, 0.0, 4.0]:
+				if Layout.height(p.x + s, p.z) > 0.05 and Vector2((p.x + s) / 50.0, (p.z + 6.0) / 38.0).length() > 1.1:
+					bad.append("объезд %.0f" % p.x)
+		for i: String in d["items"]:
+			if not Layout.SITES.has(i) or i in ["tunnel", "camo", "exchanger", "runway"]:
+				continue
+			var c: Vector3 = Layout.SITES[i][0]
+			var z: Vector3 = Layout.SITES[i][1]
+			for q in [Vector2(-1, -1), Vector2(1, -1), Vector2(-1, 1), Vector2(1, 1), Vector2.ZERO]:
+				if Layout.height(c.x + q.x * z.x * 0.5, c.z + q.y * z.z * 0.5) > 0.3:
+					bad.append("площадка " + i)
+		check(bad.is_empty(), "рельеф уровня %d: свод %.1f, вентиляция %.1f %s" % [id, roof, vent, bad.slice(0, 4)])
+	Layout.clear()
+
+
 func _run() -> void:
 	var bad := 0
 	for p in Layout.bypass_points():
@@ -27,6 +61,7 @@ func _run() -> void:
 		if absi(x) > 56:
 			road = maxf(road, Layout.height(x, Layout.ROAD_Z))
 	check(road < 0.05, "дорога до порталов лежит на ровном (%.2f)" % road)
+	_relief()
 	var shown := []
 	for code in ["ru", "en", "de", "tr"]:
 		Loc.setup(code)

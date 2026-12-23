@@ -8,7 +8,7 @@ const LEVEL_A: Array[String] = ["barracks", "canteen", "medbay", "command"]
 const LEVEL_B: Array[String] = ["warehouse", "hangar", "generator"]
 const SPOTS := {
 	"spoil": Vector3(62, 3, -22), "heat": Vector3(34, 34, -2), "entrance": Vector3(-48, 5, -19),
-	"tracks": Vector3(-58, 1, -26), "jam": Vector3(-84, 1, -6), "traffic": Vector3(-66, 7, -20), "grid": Vector3(47, 2, -34),
+	"tracks": Vector3(-58, 1, -26), "jam": Vector3(-84, 1, -6), "traffic": Vector3(-66, 7, -20), "grid": Vector3(47, 2, -34), "clearing": Layout.CLEARING,
 }
 
 var sim: Simulation
@@ -49,6 +49,9 @@ var _block: Node3D
 var _sun: DirectionalLight3D
 var day := Daylight.new()
 var rich := false # высокая графика: тени в залах
+var quality := 1
+var _areas: Array[Area3D] = []
+var _place: ForestView # то, что есть только в этом биоме
 var _time := 0.0
 var _bike_t := 6.0
 var _door := 0.0
@@ -184,8 +187,6 @@ func _permanent() -> void:
 
 	for id in SPOTS:
 		_spots[id] = _spot(SPOTS[id])
-	for id in Catalog.ORDER:
-		_area(id)
 
 
 func _vent_top() -> float:
@@ -236,6 +237,7 @@ func _area(id: String) -> void:
 	a.position = box.get_center()
 	a.set_meta("item", id)
 	add_child(a)
+	_areas.append(a)
 
 
 static func bounds(id: String) -> AABB:
@@ -275,6 +277,27 @@ func bind(s: Simulation) -> void:
 	s.truck_moved.connect(_on_truck)
 	s.accident.connect(vehicles.ambulance)
 	s.intel_changed.connect(_on_intel)
+	if Layout.use(s.level):
+		remove_child(diorama)
+		diorama.queue_free()
+		diorama = Diorama.new()
+		add_child(diorama)
+		_smoke.position.y = _vent_top() + 1.6
+		set_quality(quality)
+	day.haze = Layout.biome["haze"]
+	day.haze_k = Layout.biome["haze_k"]
+	for a in _areas:
+		a.queue_free()
+	_areas.clear()
+	for id: String in s.level["items"]:
+		_area(id)
+	if _place:
+		_place.queue_free()
+		_place = null
+	if s.rules is ForestRules:
+		_place = ForestView.new()
+		add_child(_place)
+		_place.setup(self, s)
 	vehicles.clear()
 	set_lift(0.0, 0.0)
 	lift_target_door = 0.0
@@ -298,7 +321,11 @@ func sync() -> void:
 	vehicles.rebuild_paths()
 	_block.visible = not vehicles.use_tunnel
 	diorama.set_bypass(not vehicles.use_tunnel)
-	for id in Catalog.ORDER:
+	# Объекта может не быть на уровне: следы прошлой партии убираем сами.
+	_platform.visible = false
+	_make_gates(false)
+	diorama.terrain_mat.set_shader_parameter("lift_hole", Vector4.ZERO)
+	for id: String in sim.level["items"]:
 		_rebuild(id)
 	for b in sim.builds:
 		_on_started(b["id"])
@@ -517,7 +544,7 @@ func _refresh_cut() -> void:
 			if id == "tunnel":
 				tun = Vector4(-70, r.end.x, Layout.TUNNEL_H, 1)
 	RenderingServer.global_shader_parameter_set("tunnel_hole", tun)
-	for id in Catalog.ORDER:
+	for id: String in sim.level["items"]:
 		var rect := Rect2()
 		if Layout.ROOMS.has(id):
 			rect = Layout.ROOMS[id]
@@ -569,7 +596,7 @@ func _refresh_marks() -> void:
 	for id in _marks:
 		_marks[id].queue_free()
 	_marks.clear()
-	for id in Catalog.ORDER:
+	for id: String in sim.level["items"]:
 		if Layout.ROOMS.has(id):
 			var r: Rect2 = Layout.ROOMS[id]
 			var l := Diorama.text_label("", 1.05, Color.WHITE)
@@ -689,6 +716,8 @@ func step(dt: float, real_dt: float) -> void:
 	_weather(dt)
 	day.step(_hour(), real_dt)
 	_intel(dt)
+	if _place:
+		_place.step(sim, dt)
 	_land()
 	_under.visible = rig.clip < 70.0
 	for id in _labels:
@@ -703,6 +732,7 @@ func step(dt: float, real_dt: float) -> void:
 
 ## Качество: 0 — слабая машина, 2 — всё включено.
 func set_quality(i: int) -> void:
+	quality = i
 	rich = i == 2
 	for l: OmniLight3D in get_tree().get_nodes_in_group("hall_lamp"):
 		l.shadow_enabled = rich
@@ -854,7 +884,7 @@ func _intel(dt: float) -> void:
 	var pulse := 0.5 + 0.5 * sin(Time.get_ticks_msec() / 260.0)
 	var taken: Array[Rect2] = []
 	for id in _spots:
-		var v: float = sim.intel.evidence[id]
+		var v: float = sim.intel.evidence.get(id, 0.0)
 		var s: Node3D = _spots[id]
 		s.visible = rig.mode == "scan" and v > 0.04
 		if s.visible:

@@ -16,6 +16,9 @@ var _seen_offer := 0
 var _tabs: Array[Button]
 var _pages: Array[Control] = []
 var _ev := {}
+var _gauges := {} # показатели места: полог, риск пожара, погода
+var _gauge_box: VBoxContainer
+var _goals: Label
 var _stats: Label
 var _offers: VBoxContainer
 var _offers_key := ""
@@ -60,7 +63,13 @@ func _ready() -> void:
 
 
 ## Новая партия: строки держат данные старой, их надо собрать заново.
-func reset() -> void:
+func reset(sim: Simulation) -> void:
+	var shown: Array = sim.level["evidence"]
+	for k in _ev:
+		_ev[k]["box"].visible = sim.intel.evidence.has(k) and (shown.is_empty() or k in shown)
+	for k in _gauges:
+		_gauges[k]["box"].queue_free()
+	_gauges.clear()
 	_offers_key = ""
 	_log_key = ""
 
@@ -81,26 +90,35 @@ func _scroll(child: Control) -> ScrollContainer:
 
 func _evidence_page() -> Control:
 	var col := VBoxContainer.new()
-	for k in Intel.EVIDENCE:
-		var box := VBoxContainer.new()
-		box.add_theme_constant_override("separation", 3)
-		var head := HBoxContainer.new()
-		var n := UiKit.label(Intel.INFO[k]["name"], 13)
-		n.size_flags_horizontal = SIZE_EXPAND_FILL
-		head.add_child(n)
-		var v := UiKit.label("", 13, UiKit.DIM)
-		head.add_child(v)
-		box.add_child(head)
-		var b := UiKit.bar(5)
-		box.add_child(b)
-		var fix := UiKit.para("", 12)
-		box.add_child(fix)
-		col.add_child(box)
-		_ev[k] = {"bar": b, "val": v, "fix": fix}
+	_goals = UiKit.para("", 12, UiKit.INK)
+	col.add_child(_goals)
+	_gauge_box = VBoxContainer.new()
+	col.add_child(_gauge_box)
+	for k: String in Intel.EVIDENCE + ["clearing"]:
+		_ev[k] = _meter(col, Intel.INFO[k]["name"])
 	_stats = UiKit.para("", 12, UiKit.DIM)
 	col.add_child(HSeparator.new())
 	col.add_child(_stats)
 	return _scroll(col)
+
+
+## Название, число, полоса и пояснение под ней.
+func _meter(col: Control, title: String) -> Dictionary:
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 3)
+	var head := HBoxContainer.new()
+	var n := UiKit.label(title, 13)
+	n.size_flags_horizontal = SIZE_EXPAND_FILL
+	head.add_child(n)
+	var v := UiKit.label("", 13, UiKit.DIM)
+	head.add_child(v)
+	box.add_child(head)
+	var b := UiKit.bar(5)
+	box.add_child(b)
+	var fix := UiKit.para("", 12)
+	box.add_child(fix)
+	col.add_child(box)
+	return {"box": box, "bar": b, "val": v, "fix": fix}
 
 
 func _contracts_page() -> Control:
@@ -128,8 +146,9 @@ func refresh(sim: Simulation, selected: String) -> void:
 	_card.visible = selected != ""
 	if selected != "":
 		_refresh_card(sim)
+	_refresh_place(sim)
 	for k in _ev:
-		var v: float = sim.intel.evidence[k]
+		var v: float = sim.intel.evidence.get(k, 0.0)
 		_ev[k]["bar"].value = v
 		UiKit.tint(_ev[k]["bar"], UiKit.heat_color(v))
 		_ev[k]["val"].text = Loc.percent(v * 100)
@@ -141,6 +160,28 @@ func refresh(sim: Simulation, selected: String) -> void:
 		sim.economy.pile, sim.economy.pile_tolerance(sim), sim.power_demand(), sim.power_capacity()]
 	_refresh_contracts(sim)
 	_refresh_log(sim)
+
+
+## Условия победы сверх построек и показатели места.
+func _refresh_place(sim: Simulation) -> void:
+	var lines: Array[String] = []
+	for c: Dictionary in sim.rules.conditions(sim):
+		lines.append(("✓ " if c["ok"] else "• ") + Loc.t("Цель: ") + Loc.low(Loc.t(c["text"]) % c["args"]))
+	_goals.visible = not lines.is_empty()
+	_goals.text = "\n".join(lines)
+	var seen := {}
+	for g: Dictionary in sim.rules.gauges(sim):
+		var id: String = g["name"]
+		seen[id] = true
+		if not _gauges.has(id):
+			_gauges[id] = _meter(_gauge_box, id)
+			_gauges[id]["fix"].text = g["note"]
+		_gauges[id]["bar"].value = g["value"]
+		UiKit.tint(_gauges[id]["bar"], UiKit.heat_color(1.0 - g["value"] if g["good"] else g["value"]))
+		_gauges[id]["val"].text = Loc.percent(g["value"] * 100)
+	for id in _gauges:
+		_gauges[id]["box"].visible = seen.has(id)
+	_gauge_box.visible = not seen.is_empty()
 
 
 ## Панель по высоте содержимого, но не выше экрана.
@@ -174,7 +215,7 @@ static func button_state(sim: Simulation, id: String, btn: Button, stop: Label) 
 	if not b.is_empty():
 		btn.disabled = true
 		btn.text = Loc.t("Строится, %d%%") % int(100.0 * b["t"] / b["dur"])
-	elif lv >= Catalog.max_level(id):
+	elif lv >= sim.max_level(id):
 		btn.disabled = true
 		btn.text = Loc.t("Максимум")
 	else:

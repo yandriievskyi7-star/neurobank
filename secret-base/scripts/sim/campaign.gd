@@ -30,7 +30,8 @@ static func _valid(d: Variant) -> bool:
 	return true
 
 
-static func reload() -> void:
+## Не «reload»: так называется встроенный метод самого скрипта, и вызвался бы он.
+static func forget() -> void:
 	_data = {}
 
 

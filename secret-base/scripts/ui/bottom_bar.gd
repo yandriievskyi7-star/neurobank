@@ -13,11 +13,14 @@ var _dummy: Button
 var _tarp: Button
 var _plane: Button
 var _lawyer: Button
+var _row: HBoxContainer
+var _extra := {} # кнопки места: рубка, тропа, просека
 
 
 func _ready() -> void:
 	var row := HBoxContainer.new()
 	add_child(row)
+	_row = row
 	add_theme_stylebox_override("panel", UiKit.style(UiKit.PANEL, UiKit.LINE, 8))
 	_modes = UiKit.toggle_group(MODE_NAMES, func(i: int) -> void: mode_picked.emit(MODES[i]))
 	for b in _modes:
@@ -36,6 +39,16 @@ func _act(row: Control, id: String, tip: String) -> Button:
 	b.custom_minimum_size.x = 96
 	row.add_child(b)
 	return b
+
+
+## Новая партия: чего на уровне нет, того нет и на панели.
+func setup(sim: Simulation) -> void:
+	for id in _extra:
+		_extra[id].queue_free()
+	_extra.clear()
+	_dummy.visible = sim.can_use("dummy")
+	_tarp.visible = sim.can_use("tarp")
+	_lawyer.visible = sim.can_use("lawyer")
 
 
 func set_mode(m: String) -> void:
@@ -70,3 +83,19 @@ func refresh(sim: Simulation) -> void:
 	_plane.visible = sim.level_of("runway") > 0
 	_say(_plane, "Принять борт", 0.0, sim.runway_cd, "через %d с", "мешает тишина" if sim.quiet else "нечего ускорять" if sim.builds.is_empty() else "готов", sim)
 	_plane.disabled = not sim.can_land()
+	var now := {}
+	for a: Dictionary in sim.rules.actions(sim):
+		now[a["id"]] = true
+		if not _extra.has(a["id"]):
+			_extra[a["id"]] = _act(_row, a["id"], a["tip"])
+		var b: Button = _extra[a["id"]]
+		b.toggle_mode = a["on"] is bool and a["id"] == "cut"
+		b.set_pressed_no_signal(a["on"])
+		b.disabled = not a["ok"]
+		b.text = Loc.t(a["name"]) + "\n" + (Loc.t(a["state"]) % a["args"] if not a["args"].is_empty() else Loc.t(a["state"]))
+	for id in _extra:
+		_extra[id].visible = now.has(id)
+	# Кнопок стало меньше: панель сжимается к середине.
+	if size.x > get_combined_minimum_size().x + 1.0:
+		offset_left = 0.0
+		offset_right = 0.0

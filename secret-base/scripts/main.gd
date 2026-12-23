@@ -33,6 +33,9 @@ func _ready() -> void:
 	add_child(hud)
 	hud.top.speed_picked.connect(set_speed)
 	hud.top.menu_pressed.connect(open_menu)
+	hud.top.goal_pressed.connect(func() -> void:
+		if sim.level["id"] > 0 and not sim.over:
+			hud.screens.show_level(int(sim.level["id"]), "game", sim))
 	hud.build.picked.connect(select.bind(true))
 	hud.build.build_pressed.connect(_build)
 	hud.side.build_pressed.connect(_build)
@@ -44,6 +47,9 @@ func _ready() -> void:
 	hud.bottom.set_mode(world.rig.mode)
 	var s := hud.screens
 	s.new_game.connect(func() -> void: start_with(Simulation.new()))
+	s.level_picked.connect(func(id: int) -> void:
+		_keep_auto()
+		start_with(Simulation.new(0, "", id)))
 	s.resume.connect(_resume)
 	s.save_to.connect(func(slot: String) -> void:
 		_save(slot)
@@ -100,7 +106,7 @@ func start_with(s: Simulation) -> void:
 	hud.screens.close()
 	hud.screens.playing = true
 	hud.clear_flash()
-	hud.side.reset()
+	hud.setup(s)
 	hud.set_playing(true)
 	set_speed(1)
 	hud.refresh(sim, selected, speed_index)
@@ -176,6 +182,7 @@ func _action(id: String) -> void:
 		"plane":
 			if sim.call_plane():
 				world.rig.set_mode("surface")
+		_: sim.rules.act(sim, id)
 
 
 func _on_logged(e: Dictionary) -> void:
@@ -195,7 +202,10 @@ func _on_built(id: String) -> void:
 
 func _on_finished(win: bool) -> void:
 	Sfx.play("done" if win else "bad")
-	if win:
+	if not no_saves and not Campaign.record(sim):
+		hud.flash("bad", "Не удалось записать сохранение")
+	# Достижения — за базу целиком, а не за учебный уровень.
+	if win and sim.level["need"].size() >= Catalog.REQUIRED.size():
 		SteamBridge.unlock(SteamBridge.ACH_WIN)
 		if sim.intel.suspicion < 25.0:
 			SteamBridge.unlock(SteamBridge.ACH_CLEAN)
@@ -204,7 +214,7 @@ func _on_finished(win: bool) -> void:
 
 func open_menu() -> void:
 	if hud.screens.visible:
-		if hud.screens.kind in ["slots", "language", "confirm", "settings"]:
+		if hud.screens.kind in ["slots", "language", "confirm", "settings", "map", "level"]:
 			hud.screens.go_back()
 		elif hud.screens.kind == "pause" and not sim.over:
 			_resume()
@@ -213,6 +223,7 @@ func open_menu() -> void:
 		hud.screens.show_end(sim)
 	else:
 		hud.screens.set_meta("quality", quality)
+		hud.screens.level_id = int(sim.level["id"])
 		hud.screens.show_pause(quality)
 
 
