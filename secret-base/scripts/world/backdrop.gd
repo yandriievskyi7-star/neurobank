@@ -90,7 +90,7 @@ func _forest() -> void:
 	rng.seed = 31
 	var n := Layout.noise()
 	var items: Array[Transform3D] = []
-	for i in 26000:
+	for i in 32000:
 		var x := rng.randf_range(-440.0, 440.0)
 		var z := rng.randf_range(-400.0, 400.0)
 		var out := Vector2(maxf(absf(x) - Layout.HALF_X, 0.0), maxf(absf(z) - Layout.HALF_Z, 0.0)).length()

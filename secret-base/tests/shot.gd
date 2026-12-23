@@ -50,12 +50,12 @@ func _setup(main: Node, name: String) -> void:
 		main.hud.screens.show_start()
 		return
 	var s := Simulation.new(3)
-	var lv: Dictionary = {} if name == "start" else (LEVELS_MID if name in ["mid", "scan", "drone", "lose", "smoke", "lift", "adit"] else LEVELS_FULL)
+	var lv: Dictionary = {} if name == "start" else (LEVELS_MID if name.get_slice("_", 0) in ["mid", "scan", "drone", "lose", "far", "smoke", "lift", "adit"] else LEVELS_FULL)
 	for id in lv:
 		s.levels[id] = lv[id]
 	s.economy.money = 412.0
 	s.time = 60.0 * 6.4
-	if name in ["mid", "scan", "drone"]:
+	if name.get_slice("_", 0) in ["mid", "scan", "drone"]:
 		s.start_build("canteen")
 		s.start_build("tunnel")
 		s.start_build("hangar")
@@ -65,6 +65,9 @@ func _setup(main: Node, name: String) -> void:
 	if name == "snow":
 		s.snow = 0.9
 		s.snowing = 40.0
+	if name.ends_with("_night") or name.ends_with("_dusk"):
+		s.time = 60.0 * (6.0 + (0.98 if name.ends_with("_night") else 0.785))
+		name = name.get_slice("_", 0)
 	main.start_with(s)
 	if name in ["surface", "snow", "plane", "drone"]:
 		main.world.rig.set_mode("surface", true)
@@ -110,6 +113,11 @@ func _setup(main: Node, name: String) -> void:
 			if not t.is_empty() and t[0]["node"].position.z < -16.0:
 				break
 		_aim(main, Vector3(-60, 3, -17), 130.0, -38.0, 32.0)
+	if name == "far": # крайний отъезд и поворот: не видно ли пустоты
+		_aim(main, Vector3(0, -6, 0), 400.0, 28.0, 4.0)
+	if name == "wide":
+		main.world.rig.set_mode("surface", true)
+		_aim(main, Vector3(0, 0, 0), 400.0, 60.0, 14.0)
 	if name == "mid":
 		main.select("tunnel")
 

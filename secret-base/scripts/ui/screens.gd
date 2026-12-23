@@ -20,7 +20,7 @@ const SLOT_NAMES := {"auto": "Автосохранение", "quick": "Быст�
 var kind := ""
 var _back := ""
 var sound := {"Music": true, "Sfx": true}
-var flags := {"focus_pause": true, "warn_pause": false}
+var flags := {"focus_pause": true, "warn_pause": false, "daylight": true}
 const SCALES: Array[float] = [0.9, 1.0, 1.15, 1.25]
 const ALPHAS: Array[float] = [0.8, 0.9, 0.95, 1.0]
 var ui_scale := 1.0
@@ -152,6 +152,7 @@ func show_settings(from: String) -> void:
 		alpha_picked.emit(ui_alpha))
 	_row("Пауза, когда окно не активно", ["Выкл", "Вкл"], int(flags["focus_pause"]), func(i: int) -> void: flag_picked.emit("focus_pause", i == 1))
 	_row("Пауза при предупреждении о проверке", ["Выкл", "Вкл"], int(flags["warn_pause"]), func(i: int) -> void: flag_picked.emit("warn_pause", i == 1))
+	_row("Смена дня и ночи", ["Выкл", "Вкл"], int(flags["daylight"]), func(i: int) -> void: flag_picked.emit("daylight", i == 1))
 	_box.add_child(UiKit.para("Мышь: левая выбирает и двигает, правая вращает, колесо приближает. Пробел — пауза, 1–3 — скорость, F1–F3 — камера, T — тишина, F5 / F9 — быстрое сохранение и загрузка.", 12))
 	_box.add_child(UiKit.para("Окна: тяните за заголовок. B — стройка, J — сводка, Tab — убрать или вернуть все, Home — на место.", 12))
 	_add_button("Вернуть окна на место", func() -> void: windows_reset.emit())

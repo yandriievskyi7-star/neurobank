@@ -27,7 +27,10 @@ static func build(id: String, lvl: int, view: WorldView, open_right: bool) -> No
 	var light: Color = Layout.LIGHTS[id]
 	var n := maxi(1, int(w / 13.0))
 	for i in n:
-		lamp(root, Vector3(w * (i + 0.5) / n, h - 1.6, -4.0), light, maxf(13.0, w / n * 1.2), 7.5)
+		var l := lamp(root, Vector3(w * (i + 0.5) / n, h - 1.6, -4.0), light, maxf(13.0, w / n * 1.2), 7.5)
+		if i == n / 2:
+			l.add_to_group("hall_lamp") # на высокой графике одна лампа зала даёт тени
+			l.shadow_enabled = view.rich
 	return root
 
 
@@ -56,6 +59,12 @@ static func shell(k: Kit, w: float, h: float, wall: String, open_right: bool) ->
 		if not opened:
 			k.box("steel", Vector3(x, 1.8, -3.0), Vector3(0.3, 3.6, 6.0))
 			k.box("yellow", Vector3(x - 0.17, 0.5, -3.0), Vector3(0.04, 0.35, 6.0))
+	# Швы бетонной обделки и панели на задней стене.
+	var seam := maxi(1, int(h / 2.4))
+	for i in range(1, seam + 1):
+		k.box("concrete_dark", Vector3(w / 2, h * i / (seam + 1), -D + 0.02), Vector3(w, 0.06, 0.06))
+	for i in range(1, int(w / 2.0)):
+		k.box("concrete_dark", Vector3(i * 2.0, h / 2, -D + 0.02), Vector3(0.05, h, 0.05))
 	# Рёбра и светильники.
 	var ribs := maxi(2, int(w / 4.0))
 	for i in ribs + 1:
@@ -76,10 +85,18 @@ static func strips(k: Kit, w: float, h: float, glow: String, step: float) -> voi
 
 static func person(parent: Node, view: WorldView, a: Vector3, b: Vector3, coat: String, speed := 1.1) -> void:
 	var k := Kit.new()
-	k.box("dark", Vector3(0, 0.4, 0), Vector3(0.34, 0.8, 0.26))
-	k.box(coat, Vector3(0, 1.1, 0), Vector3(0.5, 0.7, 0.3))
-	k.ball("skin", Vector3(0, 1.65, 0), Vector3(0.32, 0.36, 0.32))
+	k.box(coat, Vector3(0, 1.13, 0), Vector3(0.28, 0.66, 0.44))
+	k.ball("skin", Vector3(0, 1.67, 0), Vector3(0.32, 0.36, 0.32))
+	k.ball("yellow" if coat == "orange" else "dark", Vector3(-0.02, 1.76, 0), Vector3(0.37, 0.26, 0.37))
+	for s in [-1, 1]:
+		k.box(coat, Vector3(0.03, 1.12, s * 0.29), Vector3(0.16, 0.6, 0.14), Vector3(0, 0, s * 14.0))
+		k.ball("skin", Vector3(0.03 + s * 0.08, 0.8, s * 0.29), Vector3(0.15, 0.15, 0.15))
 	var n := k.put(parent, a)
+	for s in [-1, 1]:
+		var leg := Kit.new()
+		leg.box("dark", Vector3(0, -0.36, 0), Vector3(0.2, 0.78, 0.17))
+		leg.box("tire", Vector3(0.06, -0.74, 0), Vector3(0.32, 0.12, 0.18))
+		leg.put(n, Vector3(0, 0.82, s * 0.12), false)
 	view.walkers.append({"node": n, "a": a, "b": b, "speed": speed, "t": float(view.walkers.size()) * 1.7})
 
 

@@ -47,6 +47,8 @@ var _plane: Node3D
 var _gates: Array[Node3D] = []
 var _block: Node3D
 var _sun: DirectionalLight3D
+var day := Daylight.new()
+var rich := false # высокая графика: тени в залах
 var _time := 0.0
 var _bike_t := 6.0
 var _door := 0.0
@@ -60,6 +62,13 @@ func _ready() -> void:
 	add_child(rig)
 	rig.sun = _sun
 	rig.env = (get_node("Env") as WorldEnvironment).environment
+	day.sun = _sun
+	day.env = rig.env
+	add_child(day)
+	for x in [-84, -56, 58, 78, 98]:
+		day.add_lamp(self, Vector3(x, 5.6, Layout.ROAD_Z - 3.4))
+	day.add_lamp(self, Vector3(-94, 6.0, -13))
+	day.add_lamp(self, Vector3(68, 7.0, -30))
 	vehicles.world = self
 	add_child(vehicles)
 	_permanent()
@@ -129,7 +138,7 @@ func _permanent() -> void:
 	_heap.position = Layout.PILE
 	add_child(_heap)
 
-	_smoke = Structures.particles(Color(0.86, 0.86, 0.86, 0.5), 44, 6.0, Vector3(0.25, 1, 0), 5.5)
+	_smoke = Structures.particles(Color(0.86, 0.86, 0.86, 0.5), 90, 6.5, Vector3(0.45, 1, 0.05), 8.0)
 	_smoke.position = Vector3(Layout.VENT_X, _vent_top() + 1.6, -1.3)
 	_smoke.emitting = false
 	add_child(_smoke)
@@ -270,6 +279,7 @@ func bind(s: Simulation) -> void:
 	set_lift(0.0, 0.0)
 	lift_target_door = 0.0
 	sync()
+	day.snap(_hour())
 	# Поток не должен начинаться с пустой дороги.
 	for i in 420:
 		vehicles.step(0.1, 0.0)
@@ -364,17 +374,18 @@ func _on_started(id: String) -> void:
 		return
 	var root := Node3D.new()
 	if _is_dig(id):
+		_timber(id, root)
 		var cave := MeshInstance3D.new()
 		var bm := BoxMesh.new()
 		bm.flip_faces = true
-		bm.material = Pal.mat("rock_dark")
+		bm.material = Pal.mat("rock")
 		cave.mesh = bm
 		cave.name = "Cave"
 		root.add_child(cave)
 		var d := Interiors.digger()
 		d.name = "Digger"
 		root.add_child(d)
-		Interiors.lamp(root, Vector3.ZERO, Color(1.0, 0.62, 0.28), 12.0, 3.0).name = "Lamp"
+		Interiors.lamp(root, Vector3.ZERO, Color(1.0, 0.70, 0.40), 16.0, 5.5).name = "Lamp"
 	if not Layout.ROOMS.has(id) and id != "tunnel" and id != "runway":
 		var box := bounds(id)
 		var s := Structures.scaffold(box.size)
@@ -383,6 +394,54 @@ func _on_started(id: String) -> void:
 		root.add_child(s)
 	_set_node(_digs, id, root, self)
 	_refresh_marks()
+
+
+## Крепь по всей длине выработки: рамы открываются по мере проходки.
+func _timber(id: String, root: Node3D) -> void:
+	var full := _dig_rect(id, 1.0)
+	var deep := id == "garage"
+	var frames := Node3D.new()
+	frames.name = "Frames"
+	root.add_child(frames)
+	var span := full.size.y if deep else full.size.x
+	for i in int(span / 4.0):
+		var at := 2.0 + i * 4.0
+		var k := Kit.new()
+		if deep:
+			var y := full.end.y - at
+			for z in [-0.8, -26.0]:
+				k.box("wood", Vector3(full.get_center().x, y, z), Vector3(full.size.x - 0.4, 0.4, 0.4))
+			for x in [full.position.x + 0.3, full.end.x - 0.3]:
+				k.box("wood", Vector3(x, y, -13.4), Vector3(0.4, 0.4, 25.2))
+			k.box("g_amber", Vector3(full.position.x + 1.0, y + 0.5, -25.6), Vector3(0.6, 0.25, 0.25))
+		else:
+			var x := full.position.x + at
+			var top := full.position.y + full.size.y - 0.35
+			for z in [-0.9, -11.8]:
+				k.box("wood", Vector3(x, full.position.y + full.size.y * 0.5, z), Vector3(0.42, full.size.y - 0.3, 0.42))
+			k.box("wood", Vector3(x, top, -6.3), Vector3(0.45, 0.45, 11.4))
+			k.box("wood", Vector3(x + 2.0, top + 0.15, -9.0), Vector3(3.6, 0.12, 0.5))
+			k.box("wood", Vector3(x + 2.0, top + 0.15, -4.0), Vector3(3.6, 0.12, 0.5))
+			k.ball("g_warm", Vector3(x, top - 0.55, -10.8), Vector3(0.5, 0.5, 0.5))
+			k.beam("dark", Vector3(x, top - 0.3, -10.8), Vector3(x + 4.0, top - 0.3, -10.8), 0.06)
+			for zz in [-2.6, -3.9]:
+				k.box("steel", Vector3(x, full.position.y + 0.12, zz), Vector3(4.0, 0.12, 0.12))
+			k.box("wood", Vector3(x, full.position.y + 0.05, -3.25), Vector3(0.4, 0.08, 2.2))
+		var f := k.put(frames, Vector3.ZERO, false)
+		f.visible = false
+		f.set_meta("at", at)
+	if deep:
+		return
+	var c := Kit.new()
+	c.box("steel", Vector3(0, 0.95, 0), Vector3(2.0, 0.9, 1.3))
+	c.ball("gravel", Vector3(0, 1.4, 0), Vector3(1.8, 0.9, 1.2))
+	for x in [-0.6, 0.6]:
+		for z in [-0.65, 0.65]:
+			c.cyl("dark", Vector3(x, 0.35, z), 0.28, 0.12, "z", 8)
+	c.put(root).name = "Cart"
+	var puff := Structures.particles(Color(0.50, 0.47, 0.43, 0.35), 18, 1.6, Vector3(-1, 0.6, 0), 2.2)
+	puff.name = "Dust"
+	root.add_child(puff)
 
 
 func _is_dig(id: String) -> bool:
@@ -628,6 +687,7 @@ func step(dt: float, real_dt: float) -> void:
 	_doors(dt)
 	_update_digs()
 	_weather(dt)
+	day.step(_hour(), real_dt)
 	_intel(dt)
 	_land()
 	_under.visible = rig.clip < 70.0
@@ -641,6 +701,21 @@ func step(dt: float, real_dt: float) -> void:
 		_update_labels()
 
 
+## Качество: 0 — слабая машина, 2 — всё включено.
+func set_quality(i: int) -> void:
+	rich = i == 2
+	for l: OmniLight3D in get_tree().get_nodes_in_group("hall_lamp"):
+		l.shadow_enabled = rich
+	diorama.far.thin([0.35, 0.8, 1.0][i])
+	var flakes: int = [1200, 3400, 4600][i]
+	if _snow.amount != flakes:
+		_snow.amount = flakes
+
+
+func _hour() -> float:
+	return fmod(sim.time, Catalog.DAY) / Catalog.DAY * 24.0
+
+
 func _animate(dt: float) -> void:
 	for list in [walkers, movers, spinners]:
 		for i in range(list.size() - 1, -1, -1):
@@ -652,7 +727,14 @@ func _animate(dt: float) -> void:
 		var b: Vector3 = w["b"]
 		var leg: float = a.distance_to(b) / w["speed"]
 		var u := pingpong(float(w["t"]) / leg, 1.0)
-		w["node"].position = a.lerp(b, smoothstep(0.0, 1.0, u)) + Vector3.UP * absf(sin(w["t"] * 7.0)) * 0.05
+		var man: Node3D = w["node"]
+		man.position = a.lerp(b, smoothstep(0.0, 1.0, u)) + Vector3.UP * absf(sin(w["t"] * 7.0)) * 0.05
+		if man.get_child_count() == 2:
+			var back := int(float(w["t"]) / leg) % 2 == 1
+			man.rotation.y = lerp_angle(man.rotation.y, atan2(-(b.z - a.z), b.x - a.x) + (PI if back else 0.0), minf(1.0, dt * 8.0))
+			var swing := sin(w["t"] * 7.0) * 0.55 * minf(1.0, (1.0 - absf(u * 2.0 - 1.0)) * 6.0)
+			(man.get_child(0) as Node3D).rotation.z = swing
+			(man.get_child(1) as Node3D).rotation.z = -swing
 	for m in movers:
 		m["t"] += dt * m["speed"]
 		var u := smoothstep(0.0, 1.0, pingpong(float(m["t"]), 1.0))
@@ -716,6 +798,17 @@ func _update_digs() -> void:
 		else:
 			d.position = Vector3(r.end.x - 3.0 + shake, r.position.y, -6.0 + sin(_time * 0.6) * 1.6)
 		d.visible = r.size.x > 6.0 and cave.visible
+		var length := r.size.y if id == "garage" else r.size.x
+		for f: Node3D in root.get_node("Frames").get_children():
+			f.visible = cave.visible and float(f.get_meta("at")) < length - 1.0
+		var cart: Node3D = root.get_node_or_null("Cart")
+		if cart:
+			cart.position = Vector3(lerpf(r.position.x + 1.6, maxf(r.end.x - 7.0, r.position.x + 1.6), smoothstep(0.1, 0.9, pingpong(_time * 0.16, 1.0))), r.position.y, -3.25)
+			cart.visible = cave.visible and r.size.x > 9.0
+			var puff: CPUParticles3D = root.get_node("Dust")
+			puff.position = Vector3(r.end.x - 0.8, r.position.y + 2.2, -6.0)
+			puff.visible = cave.visible
+			puff.emitting = not sim.quiet
 		(root.get_node("Lamp") as OmniLight3D).position = Vector3(maxf(r.end.x - 4.0, r.position.x + 1.0) if id != "garage" else r.get_center().x, r.position.y + 5.0, -3.0)
 	if cut:
 		_refresh_cut()
@@ -731,7 +824,7 @@ func _weather(dt: float) -> void:
 	var hot: float = sim.intel.evidence["heat"]
 	_smoke.emitting = sim.level_of("generator") > 0 and hot > 0.03
 	_smoke.color = Color(1, 1, 1, clampf(0.25 + hot, 0.0, 1.0))
-	_smoke.scale_amount_max = 0.7 + hot * 1.3
+	_smoke.scale_amount_max = 0.9 + hot * 2.0
 	if sim.level_of("logistics") > 0:
 		_bike_t -= dt
 		if _bike_t <= 0.0 and not vehicles.closed:
@@ -759,6 +852,7 @@ func _intel(dt: float) -> void:
 		_drone.position = pos
 
 	var pulse := 0.5 + 0.5 * sin(Time.get_ticks_msec() / 260.0)
+	var taken: Array[Rect2] = []
 	for id in _spots:
 		var v: float = sim.intel.evidence[id]
 		var s: Node3D = _spots[id]
@@ -768,7 +862,20 @@ func _intel(dt: float) -> void:
 			s.get_node("Ring0").scale = Vector3(size, 1, size)
 			s.get_node("Ring1").scale = Vector3.ONE * size * lerpf(0.35, 0.95, pulse)
 			(s.get_node("Text") as Label3D).text = "%s %d%%" % [Loc.t(Intel.INFO[id]["name"]), roundi(v * 100)]
-			s.get_node("Text").position.z = -size - 2.5
+			# Подпись ищет место выше круга, пока не перестанет задевать соседние.
+			var label: Label3D = s.get_node("Text")
+			var box := label.get_aabb().size
+			var z := -size - 2.5
+			var r := Rect2(s.position.x - box.x * 0.5, s.position.z + z - 2.2, box.x, 4.4)
+			for n in 6:
+				var hit := taken.filter(func(q: Rect2) -> bool: return q.intersects(r))
+				if hit.is_empty():
+					break
+				var up: float = r.end.y - (hit[0] as Rect2).position.y + 0.3
+				r.position.y -= up
+				z -= up
+			taken.append(r)
+			label.position.z = z
 
 
 func _make_gates(on: bool) -> void:

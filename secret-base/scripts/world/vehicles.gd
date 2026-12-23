@@ -97,6 +97,9 @@ static func _cab(k: Kit, c: String, x: float) -> void:
 	k.box(c, Vector3(x, 1.75, 0), Vector3(1.9, 2.3, 2.3))
 	k.box("glass", Vector3(x + 0.5, 2.25, 0), Vector3(1.0, 0.8, 2.34))
 	k.box("dark", Vector3(x + 0.95, 0.75, 0), Vector3(0.2, 0.5, 2.3))
+	k.box(c, Vector3(x - 0.2, 3.05, 0), Vector3(1.4, 0.35, 2.1), Vector3(0, 0, -14))
+	for s in [-1.0, 1.0]:
+		k.box("dark", Vector3(x + 0.85, 2.3, s * 1.32), Vector3(0.1, 0.55, 0.22))
 	for s in [-0.8, 0.8]:
 		k.box("g_head", Vector3(x + 1.0, 1.05, s), Vector3(0.1, 0.22, 0.4))
 
@@ -113,8 +116,14 @@ static func _truck(k: Kit, cab: String, body: String) -> void:
 
 static func _car(k: Kit, c: String) -> void:
 	k.box(c, Vector3(0, 0.75, 0), Vector3(3.8, 0.65, 1.7))
-	k.box("glass", Vector3(-0.2, 1.3, 0), Vector3(2.1, 0.55, 1.5))
-	k.box(c, Vector3(-0.2, 1.58, 0), Vector3(1.9, 0.08, 1.46))
+	k.box("glass", Vector3(-0.35, 1.3, 0), Vector3(1.7, 0.55, 1.5))
+	k.box("glass", Vector3(0.62, 1.2, 0), Vector3(0.75, 0.1, 1.44), Vector3(0, 0, -38))
+	k.box(c, Vector3(-0.35, 1.58, 0), Vector3(1.6, 0.08, 1.46))
+	k.box(c, Vector3(1.35, 1.06, 0), Vector3(1.15, 0.1, 1.6), Vector3(0, 0, -7))
+	k.box("dark", Vector3(1.93, 0.55, 0), Vector3(0.14, 0.24, 1.72))
+	k.box("dark", Vector3(-1.93, 0.55, 0), Vector3(0.14, 0.24, 1.72))
+	for x in [1.15, -1.15]:
+		k.box("dark", Vector3(x, 0.72, 0), Vector3(1.06, 0.36, 1.74))
 	for s in [-0.6, 0.6]:
 		k.box("g_head", Vector3(1.91, 0.8, s), Vector3(0.05, 0.16, 0.32))
 		k.box("g_red", Vector3(-1.91, 0.85, s), Vector3(0.05, 0.14, 0.3))

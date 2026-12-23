@@ -66,6 +66,7 @@ func _ready() -> void:
 	s.windows_reset.connect(hud.reset_layout)
 	s.flag_picked.connect(func(flag: String, on: bool) -> void:
 		s.flags[flag] = on
+		world.day.moving = s.flags["daylight"]
 		_write_setting(flag, on))
 	s.quit_game.connect(_quit)
 	hud.set_layout(settings.get("panels"))
@@ -336,6 +337,7 @@ func set_quality(i: int) -> void:
 	world.rig.env.ssao_enabled = i > 0
 	world.rig.env.glow_enabled = i > 0
 	RenderingServer.directional_shadow_atlas_set_size([2048, 4096, 8192][i], true)
+	world.set_quality(i)
 	hud.screens.set_meta("quality", i)
 	_fit_resolution()
 
@@ -391,6 +393,7 @@ func _apply_settings() -> void:
 	hud.screens.ui_scale = Screens.SCALES[maxi(0, Screens.SCALES.find(snappedf(float(settings.get("ui_scale", 1.25 if small else 1.0)), 0.01)))]
 	hud.screens.ui_alpha = Screens.ALPHAS[maxi(0, Screens.ALPHAS.find(snappedf(float(settings.get("ui_alpha", 0.95)), 0.01)))]
 	hud.set_alpha(hud.screens.ui_alpha)
+	world.day.moving = hud.screens.flags["daylight"]
 	get_window().size_changed.connect(_fit_scale)
 	_fit_scale()
 	_auto = not settings.has("quality")

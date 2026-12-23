@@ -285,5 +285,6 @@
  "Не хватает энергии: строим медленнее": "Power is short: building slows down",
  "Дробилка успеет": "The crusher will make it",
  "Дробилка не успеет: мало породы": "The crusher won't make it: too little rock",
- "Предупреждение о проверках +10 с, в финале +6 с": "+10 s of warning before inspections, +6 s in the final"
+ "Предупреждение о проверках +10 с, в финале +6 с": "+10 s of warning before inspections, +6 s in the final",
+ "Смена дня и ночи": "Day and night cycle"
 }
