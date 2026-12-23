@@ -376,7 +376,7 @@ static func link(root: Node3D, r: Rect2) -> void:
 	k.put(root)
 
 
-static func lift_shaft(root: Node3D) -> void:
+static func lift_shaft(root: Node3D, corridor := true) -> void:
 	var r := Layout.LIFT
 	var k := Kit.new()
 	k.at(Vector3(r.position.x, r.position.y, 0))
@@ -398,7 +398,8 @@ static func lift_shaft(root: Node3D) -> void:
 	k.put(root)
 	for y in [4.0, 13.0, 22.0]:
 		lamp(root, Vector3(r.position.x + w / 2, r.position.y + y, -9.0), Layout.LIGHTS["garage"], 15.0, 1.7)
-
+	if not corridor:
+		return
 	var c := Layout.LIFT_CORRIDOR
 	var q := Kit.new()
 	q.at(Vector3(c.position.x, c.position.y, 0))
@@ -470,8 +471,8 @@ static func tunnel(root: Node3D, lvl: int) -> void:
 		lamp(root, Vector3(-39.0 + i * 15.6, h - 1.6, -5.0), Layout.LIGHTS["tunnel"], 14.0, 4.6 if lvl > 1 else 3.4)
 
 
-static func vent(root: Node3D, top: float) -> void:
-	var r := Layout.VENT
+static func vent(root: Node3D, top: float, low := Layout.VENT.position.y) -> void:
+	var r := Rect2(Layout.VENT.position.x, low, Layout.VENT.size.x, 1.0)
 	var k := Kit.new()
 	var x := r.get_center().x
 	for seg in [[r.position.y, -0.6], [Layout.TUNNEL_H + 0.4, top - 5.0]]:

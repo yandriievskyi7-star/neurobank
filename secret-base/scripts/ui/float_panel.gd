@@ -8,9 +8,10 @@ signal layout_changed
 
 const GAP := 12.0
 const SNAP := 18.0
-const TOP := 76.0
 const MIN_H := 190.0
-const LANE_TOP := 168.0 # под баннером: 76 + 80 + 12
+const LANE := 92.0 # полоса баннера: 80 + 12
+
+static var top := 76.0 # низ верхней полосы: в «Глубине» она выше
 
 const HINT := "Потяните, чтобы передвинуть. Двойной щелчок сворачивает"
 
@@ -19,7 +20,7 @@ enum Mode { OPEN, FOLDED, HIDDEN }
 var mode := Mode.OPEN
 var home_side := "left"
 var side := "left"        # край, от которого считается отступ
-var off := Vector2(GAP, TOP)
+var off := Vector2(GAP, 76.0)
 var body: VBoxContainer
 var bottom_bar: Control   # чтобы не ложиться на нижнюю панель
 var banner: Control
@@ -115,7 +116,7 @@ func _notification(what: int) -> void:
 func _move_to(p: Vector2) -> void:
 	var view := get_viewport_rect().size
 	var xs: Array[float] = [GAP, view.x - GAP - size.x]
-	var ys: Array[float] = [TOP]
+	var ys: Array[float] = [top]
 	for q: Control in peers:
 		if q.is_visible_in_tree():
 			xs.append_array([q.position.x + q.size.x + GAP, q.position.x - size.x - GAP, q.position.x])
@@ -137,7 +138,7 @@ func _move_to(p: Vector2) -> void:
 func _ceil(x: float) -> float:
 	var mid := get_viewport_rect().size.x * 0.5
 	var half := (maxf(444.0, banner.size.x) if banner else 444.0) * 0.5 + GAP # во французском баннер шире: 516
-	return LANE_TOP if x < mid + half and x + size.x > mid - half else TOP
+	return top + LANE if x < mid + half and x + size.x > mid - half else top
 
 
 ## Нижняя граница: край экрана, а над нижней панелью её верх.
@@ -170,7 +171,7 @@ func settle() -> void:
 
 func home() -> void:
 	side = home_side
-	off = Vector2(GAP, TOP)
+	off = Vector2(GAP, 76.0)
 	set_mode(Mode.OPEN)
 
 
@@ -180,5 +181,5 @@ func to_dict() -> Dictionary:
 
 func from_dict(d: Dictionary) -> void:
 	side = "right" if d.get("side", home_side) == "right" else "left"
-	off = Vector2(clampf(float(d.get("x", GAP)), 0.0, 4000.0), clampf(float(d.get("y", TOP)), 0.0, 4000.0))
+	off = Vector2(clampf(float(d.get("x", GAP)), 0.0, 4000.0), clampf(float(d.get("y", 76.0)), 0.0, 4000.0))
 	set_mode(clampi(int(d.get("mode", 0)), 0, 2) as Mode)

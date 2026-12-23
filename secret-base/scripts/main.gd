@@ -50,6 +50,13 @@ func _ready() -> void:
 	s.level_picked.connect(func(id: int) -> void:
 		_keep_auto()
 		start_with(Simulation.new(0, "", id)))
+	s.deep_game.connect(func(n: int) -> void:
+		if not (sim.rules is DeepRules):
+			_keep_auto()
+		var d := Simulation.new(0, "", LevelDef.DEEP)
+		(d.rules as DeepRules).number = n
+		start_with(d)
+		DeepCards.intro(s))
 	s.resume.connect(_resume)
 	s.save_to.connect(func(slot: String) -> void:
 		_save(slot)
@@ -75,6 +82,9 @@ func _ready() -> void:
 		world.day.moving = s.flags["daylight"]
 		_write_setting(flag, on))
 	s.quit_game.connect(_quit)
+	hud.cell_picked.connect(func(at: Vector2i) -> void:
+		if world.deep:
+			world.deep.select(at))
 	hud.set_layout(settings.get("panels"))
 	hud.layout_changed.connect(func(d: Dictionary) -> void: _write_setting("panels", d))
 	_apply_settings()
@@ -145,7 +155,7 @@ func _autosave() -> void:
 
 func _keep_auto() -> void:
 	if hud.screens.playing and not sim.over and not no_saves:
-		SaveStore.save("auto", sim)
+		SaveStore.save("deep" if sim.rules is DeepRules else "auto", sim)
 
 
 func _quit() -> void:
@@ -250,6 +260,12 @@ func _load(slot: String) -> void:
 	start_with(s)
 	if s.over:
 		hud.screens.show_end(s)
+	elif s.rules is DeepRules and slot == "deep":
+		var gone := SaveStore.away
+		var gain := (s.rules as DeepRules).away_gain(s, gone)
+		if not gain.is_empty():
+			DeepCards.away(hud.screens, gone, gain)
+			_keep_auto()
 
 
 # --- Ввод ---
@@ -267,10 +283,25 @@ func _input(e: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 	elif e is InputEventMouseButton and not e.pressed and e.button_index == _held:
 		if _dragging and _drag.length() < 6.0:
-			select(world.pick(e.position))
+			_click(e)
 		_dragging = false
 		_held = 0
 		get_viewport().set_input_as_handled()
+
+
+## В «Глубине» щелчок по разрезу выбирает участок горы, с Shift — ставит его в очередь на проходку.
+func _click(e: InputEventMouseButton) -> void:
+	if world.deep:
+		var at := world.deep.pick(e.position)
+		if at.x >= 0 and e.shift_pressed and not world.deep.rules.is_open(at.x, at.y):
+			world.deep.rules.toggle_plan(at.x, at.y)
+			Sfx.play("click")
+			return
+		hud.pick_cell(at)
+		if at.x >= 0:
+			select("")
+			return
+	select(world.pick(e.position))
 
 
 func _move_map(e: InputEventMouseMotion) -> void:
@@ -300,11 +331,19 @@ func _unhandled_input(e: InputEvent) -> void:
 
 
 func _key(k: Key) -> void:
+	if world.deep and hud.deep.window.visible and k == KEY_ESCAPE and not hud.screens.visible:
+		hud.deep.window.close()
+		return
 	if k == KEY_ESCAPE:
 		open_menu()
 		return
 	if hud.screens.visible:
 		return
+	if world.deep:
+		for w: String in DeepBar.WINDOWS:
+			if k == OS.find_keycode_from_string(DeepBar.WINDOWS[w][1]):
+				hud.deep.open(w)
+				return
 	match k:
 		KEY_SPACE: set_speed(_last_speed if speed_index == 0 else 0)
 		KEY_1: set_speed(1)

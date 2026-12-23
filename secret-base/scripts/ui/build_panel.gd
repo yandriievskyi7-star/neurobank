@@ -11,6 +11,8 @@ var _cards := {}
 var _list: VBoxContainer
 var _scroll: ScrollContainer
 var _slots: Label
+var _mountain: Control # выбранный участок «Глубины»
+var _deep := false
 
 
 func _ready() -> void:
@@ -35,6 +37,20 @@ func _ready() -> void:
 	sc.add_child(_list)
 
 
+func add_mountain(c: Control) -> void:
+	_mountain = c
+	_list.add_child(c)
+
+
+## В «Глубине» первая вкладка — гора, а готовых залов нет.
+func set_deep(on: bool) -> void:
+	_deep = on
+	custom_minimum_size.x = 340 if on else 306
+	_tabs[2].text = "Гора" if on else "Залы"
+	_tabs[2].get_parent().move_child(_tabs[2], 0 if on else 2)
+	show_group("base" if on else "legal")
+
+
 ## Новая партия: на каждом уровне свой набор объектов.
 func setup(sim: Simulation) -> void:
 	for id in _cards:
@@ -50,6 +66,8 @@ func show_group(g: String) -> void:
 	UiKit.mark(_tabs, ["legal", "cover", "base"].find(g))
 	for id in _cards:
 		_cards[id]["root"].visible = Catalog.item(id)["group"] == g
+	if _mountain:
+		_mountain.visible = _deep and g == "base"
 
 
 func _card(id: String) -> Dictionary:
@@ -92,6 +110,8 @@ func refresh(sim: Simulation, selected: String) -> void:
 	if mode != Mode.OPEN:
 		settle()
 		return
+	if _mountain and _mountain.visible:
+		_mountain.refresh()
 	_scroll.custom_minimum_size.y = minf(_list.get_combined_minimum_size().y, room(_scroll))
 	settle()
 	for id in _cards:

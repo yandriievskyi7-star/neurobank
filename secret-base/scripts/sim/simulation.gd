@@ -72,7 +72,8 @@ func _init(seed_value: int = 0, profile := "", level_id := 0) -> void:
 		snow = 1.0
 		next_snow = float(level["snow"]["off"])
 	rules.setup(self)
-	log_event("info", "Проходка штольни закончена. Начните с легального дохода и маскировки входа")
+	if not level["endless"]:
+		log_event("info", "Проходка штольни закончена. Начните с легального дохода и маскировки входа")
 
 
 ## Продвинуть симуляцию на dt секунд игрового времени.
@@ -105,7 +106,8 @@ func _tick(dt: float) -> void:
 		stats["quiet"] += dt
 	if not over and intel.suspicion >= 100.0:
 		intel.suspicion = 100.0
-		finish(false)
+		if not rules.caught(self):
+			finish(false)
 	elif not over and not intel.final_audit and goal():
 		intel.begin_final(self)
 
@@ -180,7 +182,7 @@ func _step_accident(dt: float) -> void:
 
 
 func level_of(id: String) -> int:
-	return levels.get(id, 0)
+	return levels[id] if levels.has(id) else rules.level(id)
 
 
 func is_building(id: String) -> bool:
@@ -209,11 +211,12 @@ func power_demand() -> float:
 	var total := 0.0
 	for id in levels:
 		total += Catalog.sum_field(id, levels[id], "power")
-	return total
+	return total + rules.power().x
 
 
 func power_capacity() -> float:
-	return bal["grid_free"] + [0.0, 12.0, 26.0, 44.0][level_of("generator")]
+	var own := rules.power().y
+	return bal["grid_free"] + (own if own >= 0.0 else [0.0, 12.0, 26.0, 44.0][level_of("generator")])
 
 
 func readiness() -> float:
@@ -227,6 +230,8 @@ func readiness() -> float:
 
 ## Построено всё нужное и выполнены условия места.
 func goal() -> bool:
+	if level["endless"]:
+		return false
 	return readiness() >= 1.0 and rules.conditions(self).all(func(c: Dictionary) -> bool: return c["ok"])
 
 

@@ -3,6 +3,7 @@ extends Control
 ## Полноэкранные окна: старт, пауза, сохранения, победа и разбор провала.
 
 signal new_game
+signal deep_game(number: int)
 signal level_picked(id: int)
 signal resume
 signal save_to(slot: String)
@@ -16,7 +17,7 @@ signal alpha_picked(k: float)
 signal windows_reset
 signal flag_picked(name: String, on: bool)
 
-const SLOT_NAMES := {"auto": "Автосохранение", "quick": "Быстрое сохранение", "slot1": "Слот 1", "slot2": "Слот 2", "slot3": "Слот 3"}
+const SLOT_NAMES := {"deep": "Глубина, автосохранение", "auto": "Автосохранение", "quick": "Быстрое сохранение", "slot1": "Слот 1", "slot2": "Слот 2", "slot3": "Слот 3"}
 
 var kind := ""
 var _back := ""
@@ -100,22 +101,26 @@ func _add_button(text: String, action: Callable, main := false) -> Button:
 
 
 func show_start() -> void:
-	_open("start", "Объект-30: Под горой", "Постройте скрытую базу на отметке −30 м. Снаружи должны видеть только дорожный бизнес.", 0.35)
-	for line in [
-		"Сначала деньги: СТО и дробилка дают законный доход.",
-		"Каждый зал оставляет улики: породу, лишние рейсы, тепло.",
-		"Перед съёмкой или проверкой включайте режим тишины.",
-	]:
-		_box.add_child(UiKit.para(line, 13, UiKit.INK.darkened(0.12)))
+	_open("start", "Объект-30: Под горой", "", 0.35, 480)
+	_box.add_child(UiKit.para("«Глубина» — одна база на много часов. Тридцать горизонтов вниз, залы где захотите, свои люди, наука и чей-то стук снизу. Наверху тем временем скучный дорожный бизнес.", 14, UiKit.INK.darkened(0.12)))
 	var slot := _latest()
 	if slot != "":
 		_add_button("Продолжить", func() -> void: load_from.emit(slot), true)
-	_add_button("Кампания", show_map.bind("start"), slot == "")
+	var had := not SaveStore.info("deep").is_empty()
+	_add_button("Глубина: новая база" if had else "Глубина", _ask_deep if had else func() -> void: deep_game.emit(30), slot == "")
+	_add_button("Кампания: 12 коротких заданий", show_map.bind("start"))
 	_add_button("Свободная игра", func() -> void: new_game.emit())
 	_add_button("Загрузить", show_slots.bind(false, "start"))
 	_language_row()
 	_add_button("Настройки", show_settings.bind("start"))
 	_add_button("Выйти", func() -> void: quit_game.emit())
+
+
+func _ask_deep() -> void:
+	_open("confirm", "Начать новую базу?", "Прежняя база останется в автосохранении, пока новая не проживёт день. Чтобы не потерять её, сохраните в слот.")
+	_back = "start"
+	_add_button("Начать новую базу", func() -> void: deep_game.emit(30), true)
+	_add_button("Назад", go_back)
 
 
 func _latest() -> String:
@@ -135,7 +140,7 @@ func show_pause(quality: int) -> void:
 	_add_button("Карта кампании", show_map.bind("pause"))
 	_add_button("Сохранить", show_slots.bind(true, "pause"))
 	_add_button("Загрузить", show_slots.bind(false, "pause"))
-	_add_button("Начать уровень заново" if level_id > 0 else "Новая игра", _ask_new)
+	_add_button("Начать уровень заново" if level_id > 0 else "Начать новую базу" if level_id < 0 else "Новая игра", _ask_new)
 	_add_button("Настройки", show_settings.bind("pause"))
 	_add_button("Выйти из игры", func() -> void: quit_game.emit())
 
@@ -167,7 +172,7 @@ func show_settings(from: String) -> void:
 func _ask_new() -> void:
 	_open("confirm", "Начать заново?", "Текущая партия закончится. Что не сохранено в слот, пропадёт.")
 	_back = "pause"
-	_add_button("Начать уровень заново" if level_id > 0 else "Новая игра", _again, true)
+	_add_button("Начать уровень заново" if level_id > 0 else "Начать новую базу" if level_id < 0 else "Новая игра", _again, true)
 	_add_button("Назад", go_back)
 
 
@@ -213,6 +218,8 @@ func show_languages(back: String) -> void:
 func _again() -> void:
 	if level_id > 0:
 		level_picked.emit(level_id)
+	elif level_id < 0:
+		deep_game.emit(30)
 	else:
 		new_game.emit()
 
@@ -402,7 +409,7 @@ func show_slots(saving: bool, back: String) -> void:
 	_back = back
 	_open("slots", "Сохранить игру" if saving else "Загрузить игру", "")
 	for s in SaveStore.SLOTS:
-		if saving and s in ["auto", "quick"]:
+		if saving and s in ["auto", "quick", "deep"]:
 			continue
 		var i := SaveStore.info(s)
 		var text := Loc.t(SLOT_NAMES[s])
@@ -411,6 +418,8 @@ func show_slots(saving: bool, back: String) -> void:
 		else:
 			if int(i["level"]) > 0:
 				text += " · " + Loc.t("Уровень %d") % int(i["level"])
+			elif int(i["level"]) < 0 and s != "deep":
+				text += " · " + Loc.t("Глубина")
 			text += Loc.t(": %s, подозрение %d%%, %s") % [Loc.low(Simulation.stamp(i["time"])), roundi(i["suspicion"]), i["saved_at"]]
 		var b := _add_button(text, func() -> void: (save_to if saving else load_from).emit(s))
 		b.disabled = not saving and i.is_empty()

@@ -8,6 +8,7 @@ static func make(name: String) -> Rules:
 	match name:
 		"pass": return PassRules.new()
 		"forest": return ForestRules.new()
+		"deep": return DeepRules.new()
 	return Rules.new()
 
 
@@ -36,6 +37,40 @@ func seen(_sim: Simulation, _type: String, _key: String, v: float) -> float:
 ## Прибавка к легальному доходу, тыс. $/мин.
 func income(_sim: Simulation) -> float:
 	return 0.0
+
+
+## Жалованье, которое платят сверх содержания построек, тыс. $/мин.
+func wages(_sim: Simulation) -> float:
+	return 0.0
+
+
+## Уровень зала, которого нет среди построек уровня: база под землёй может вести свой счёт.
+func level(_id: String) -> int:
+	return 0
+
+
+## Своё потребление и своя выработка, МВт. Выработка −1 — считать по генераторной.
+func power() -> Vector2:
+	return Vector2(0.0, -1.0)
+
+
+func heat(_sim: Simulation, h: float) -> float:
+	return h
+
+
+## Во сколько раз реже приходят проверки.
+func gap() -> float:
+	return 1.0
+
+
+## Множитель всех улик.
+func pressure() -> float:
+	return 1.0
+
+
+## Подозрение дошло до 100%. true — место справилось само, партия продолжается.
+func caught(_sim: Simulation) -> bool:
+	return false
 
 
 ## Условия победы сверх списка построек: [{text, args, ok}].

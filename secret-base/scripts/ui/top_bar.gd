@@ -15,6 +15,8 @@ var _susp: Label
 var _susp_bar: ProgressBar
 var _trend: Label
 var _speed: Array[Button]
+var _rows := VBoxContainer.new()
+var _goal: Control # готовность базы: в «Глубине» её заменяют задания
 
 
 func _ready() -> void:
@@ -25,7 +27,8 @@ func _ready() -> void:
 	add_theme_stylebox_override("panel", s)
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 30)
-	add_child(row)
+	add_child(_rows)
+	_rows.add_child(row)
 	_money = _cell(row, "Бюджет, тыс. $", 96)
 	_income = _cell(row, "Доход в минуту", 96)
 	_clock = _cell(row, "Время", 128)
@@ -37,6 +40,7 @@ func _ready() -> void:
 	UiKit.tint(_ready_bar, UiKit.INFO)
 	r.add_child(_ready_bar)
 	# Щелчок по готовности открывает карточку уровня с целями.
+	_goal = r
 	r.mouse_filter = MOUSE_FILTER_STOP
 	r.mouse_default_cursor_shape = CURSOR_POINTING_HAND
 	r.tooltip_text = "Цели уровня"
@@ -66,6 +70,11 @@ func _ready() -> void:
 	var m := UiKit.button("Меню", func() -> void: menu_pressed.emit(), "Esc")
 	m.size_flags_vertical = SIZE_SHRINK_CENTER
 	row.add_child(m)
+
+
+func add_row(c: Control) -> void:
+	_rows.add_child(c)
+	c.visibility_changed.connect(func() -> void: _goal.visible = not c.visible)
 
 
 func _column(row: Control, w: int) -> VBoxContainer:

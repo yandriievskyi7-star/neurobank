@@ -14,17 +14,18 @@ const INFO := {
 	"clearing": {"name": "Вырубка", "why": "Посреди леса растёт проплешина, а лесхоз о ней не знает.", "fix": "Остановить рубку, питомник, меньше строек наверху."},
 	"fire": {"name": "Лесной пожар", "why": "На пожар съехались все, кто умеет фотографировать.", "fix": "Просека, холодная вентиляция."},
 	"accident": {"name": "Скорая у скалы", "why": "Пострадавшего рабочего вывозили на виду у всех.", "fix": "Медблок."},
+	"hum": {"name": "Гул под горой", "why": "Большая база слышна: буры, люди, машины.", "fix": "Радиоузел и охрана с людьми, режим тишины перед проверкой."},
 	"landing": {"name": "Борт на трассе", "why": "Посадку на шоссе засняли.", "fix": "Принимать борт только без проверок."},
 }
 const EVIDENCE: Array[String] = ["spoil", "traffic", "heat", "jam", "entrance", "tracks", "grid"]
 
 ## Фоновый прирост подозрения при улике 100%, %/мин.
-const PASSIVE := {"spoil": 9.0, "traffic": 8.0, "heat": 6.0, "jam": 3.0, "entrance": 2.1, "tracks": 5.0, "grid": 4.0, "clearing": 5.0}
+const PASSIVE := {"spoil": 9.0, "traffic": 8.0, "heat": 6.0, "jam": 3.0, "entrance": 2.1, "tracks": 5.0, "grid": 4.0, "clearing": 5.0, "hum": 9.0}
 
 const EVENTS := {
-	"satellite": {"name": "Спутниковая съёмка", "begin": "Спутниковая съёмка началась", "dur": 14.0, "clean": "Снимки чистые", "weights": {"spoil": 17.0, "heat": 14.0, "entrance": 4.9, "tracks": 9.0, "clearing": 16.0}},
-	"drone": {"name": "Облёт дроном", "begin": "Облёт дроном начался", "dur": 18.0, "clean": "Дрон ничего не нашёл", "weights": {"heat": 11.0, "entrance": 7.0, "tracks": 8.0, "spoil": 6.0, "clearing": 8.0}},
-	"inspection": {"name": "Проверка гаража", "begin": "Проверка гаража началась", "dur": 18.0, "clean": "Инспектор уехал ни с чем", "weights": {"traffic": 18.0, "jam": 8.0, "grid": 6.0, "lift": 16.0}},
+	"satellite": {"name": "Спутниковая съёмка", "begin": "Спутниковая съёмка началась", "dur": 14.0, "clean": "Снимки чистые", "weights": {"spoil": 17.0, "heat": 14.0, "entrance": 4.9, "tracks": 9.0, "clearing": 16.0, "hum": 8.0}},
+	"drone": {"name": "Облёт дроном", "begin": "Облёт дроном начался", "dur": 18.0, "clean": "Дрон ничего не нашёл", "weights": {"heat": 11.0, "entrance": 7.0, "tracks": 8.0, "spoil": 6.0, "clearing": 8.0, "hum": 16.0}},
+	"inspection": {"name": "Проверка гаража", "begin": "Проверка гаража началась", "dur": 18.0, "clean": "Инспектор уехал ни с чем", "weights": {"traffic": 18.0, "jam": 8.0, "grid": 6.0, "lift": 16.0, "hum": 18.0}},
 	"ranger": {"name": "Обход лесника", "begin": "Обход лесника начался", "dur": 20.0, "clean": "Лесник доволен", "weights": {"clearing": 22.0, "spoil": 8.0, "tracks": 6.0, "entrance": 6.0}},
 }
 const DECAY := 3.0 # естественный спад, %/мин
@@ -59,8 +60,9 @@ func step(sim: Simulation, dt: float) -> void:
 	tarp = maxf(0.0, tarp - dt)
 	_measure(sim, dt)
 	var before := suspicion
+	var press := sim.rules.pressure()
 	for k in keys:
-		_add(k, evidence[k] * PASSIVE[k] * sim.bal["passive"] * dt / Catalog.DAY * float(sim.level["ev_k"].get(k, 1.0)))
+		_add(k, evidence[k] * PASSIVE[k] * press * sim.bal["passive"] * dt / Catalog.DAY * float(sim.level["ev_k"].get(k, 1.0)))
 	suspicion = maxf(0.0, suspicion - DECAY * dt / Catalog.DAY)
 	_step_event(sim, dt)
 	trend = lerpf(trend, (suspicion - before) / dt * Catalog.DAY, minf(1.0, dt * 0.8))
@@ -92,6 +94,7 @@ func _heat_target(sim: Simulation) -> float:
 		return 4.0
 	var h := 18.0 + 1.6 * minf(sim.power_demand(), sim.power_capacity())
 	h *= [1.0, 0.45, 0.2, 0.07][sim.level_of("exchanger")]
+	h = sim.rules.heat(sim, h)
 	return h * (0.3 if sim.quiet else 1.0)
 
 
@@ -171,7 +174,7 @@ func _resolve(sim: Simulation) -> void:
 	var worst := ""
 	var worst_v := 0.0
 	for k in w:
-		var v: float = float(event["acc"].get(k, 0.0)) * w[k] * hard * sim.bal["weight"] * float(sim.level["ev_k"].get(k, 1.0))
+		var v: float = float(event["acc"].get(k, 0.0)) * w[k] * hard * sim.rules.pressure() * sim.bal["weight"] * float(sim.level["ev_k"].get(k, 1.0))
 		_add(k, v)
 		total += v
 		if v > worst_v:
@@ -185,7 +188,7 @@ func _resolve(sim: Simulation) -> void:
 	event = {}
 	sim.stats["checks"] += 1
 	var day := sim.time / Catalog.DAY
-	next_event = (sim.rng.randf_range(sim.bal["gap_min"], sim.bal["gap_max"]) - minf(10.0, day * 0.4)) * sim.bal["gap"]
+	next_event = (sim.rng.randf_range(sim.bal["gap_min"], sim.bal["gap_max"]) - minf(10.0, day * 0.4)) * sim.bal["gap"] * sim.rules.gap()
 	sim.intel_changed.emit()
 
 

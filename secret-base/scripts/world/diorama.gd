@@ -10,6 +10,7 @@ var bypass_old: Node3D
 var bypass_marks: Node3D # разметка объезда: с тоннелем он закрыт
 var bypass_shut: Node3D
 var far: Backdrop
+var ruler := Node3D.new()
 var _woods: Array[MultiMeshInstance3D] = [] # живой лес у базы, первыми стоят самые дальние от делянки
 var _gone: MultiMeshInstance3D # пни или голые стволы на месте срубленных, в обратном порядке
 var _leafy: MultiMeshInstance3D
@@ -395,12 +396,13 @@ func _ruler() -> void:
 	k.box("grey", Vector3(-106, -20, 0.12), Vector3(0.12, 40.0, 0.05))
 	for i in 9:
 		k.box("grey", Vector3(-105.4 if i % 2 == 0 else -105.7, -i * 5.0, 0.12), Vector3(1.2 if i % 2 == 0 else 0.6, 0.12, 0.05))
-	k.put(self, Vector3.ZERO, false)
+	add_child(ruler)
+	k.put(ruler, Vector3.ZERO, false)
 	for i in 5:
 		var l := text_label("0 м" if i == 0 else "−%d м" % (i * 10), 1.5, Color(0.72, 0.76, 0.80))
 		l.position = Vector3(-104.2, -i * 10.0 - (0.9 if i == 0 else 0.0), 0.2)
 		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-		add_child(l)
+		ruler.add_child(l)
 
 
 ## Плоская надпись высотой примерно h единиц сцены.

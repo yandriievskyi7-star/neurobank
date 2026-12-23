@@ -26,6 +26,8 @@ var yaw := 0.0
 var pitch := 20.0
 var dist := 300.0
 var clip := 80.0
+var deepest := -34.0 # ниже этого камера не опускается
+var _cut_at: Dictionary = PRESETS["cut"]
 var scan := 0.0
 var _t := Vector3.ZERO
 var _y := 0.0
@@ -39,9 +41,17 @@ func _ready() -> void:
 	set_mode("cut", true)
 
 
+## В «Глубине» ствол посередине, а низ уходит вслед за проходкой.
+func set_deep(on: bool) -> void:
+	deepest = -34.0
+	_cut_at = {"target": Vector3(0, -14, -6), "yaw": 7.0, "pitch": 11.0, "dist": 345.0} if on else PRESETS["cut"]
+	if mode == "cut":
+		set_mode("cut")
+
+
 func set_mode(m: String, instant := false) -> void:
 	mode = m
-	var p: Dictionary = PRESETS[m]
+	var p: Dictionary = _cut_at if m == "cut" else PRESETS[m]
 	target = p["target"]
 	# Кратчайший поворот, если игрок накрутил несколько оборотов.
 	yaw = p["yaw"] + roundf((_y - p["yaw"]) / 360.0) * 360.0
@@ -87,7 +97,7 @@ func _limit() -> void:
 	var l: Dictionary = LIMITS[mode]
 	yaw = clampf(yaw, l["yaw"][0], l["yaw"][1])
 	pitch = clampf(pitch, l["pitch"][0], l["pitch"][1])
-	target = target.clamp(Vector3(-105, -34, -55), Vector3(105, 40, 55))
+	target = target.clamp(Vector3(-105, deepest if mode == "cut" else -34.0, -55), Vector3(105, 40, 55))
 
 
 func _process(dt: float) -> void:

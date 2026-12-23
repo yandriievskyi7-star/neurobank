@@ -3,6 +3,7 @@ extends CanvasLayer
 ## Собирает панели и раз в 0,1 с обновляет их из симуляции.
 
 signal layout_changed(d: Dictionary)
+signal cell_picked(at: Vector2i)
 
 var top := TopBar.new()
 var build := BuildPanel.new()
@@ -29,6 +30,7 @@ var _mini_id := ""
 var _hint := PanelContainer.new() # подсказка уровня над нижней панелью
 var _hint_l: Label
 var _hint_text := ""
+var deep: DeepHud
 var _hint_off := "" # подсказка, которую игрок закрыл
 
 
@@ -68,6 +70,7 @@ func _ready() -> void:
 	_make_banner()
 	_make_mini()
 	_make_hint()
+	deep = DeepHud.new(self)
 	_root.add_child(screens)
 	get_viewport().size_changed.connect(_settle)
 	_settle()
@@ -79,7 +82,7 @@ func _settle() -> void:
 		var b: Button = _tabs[f]
 		b.visible = f.mode == FloatPanel.Mode.HIDDEN
 		var view := _root.get_viewport_rect().size
-		b.position = Vector2(12.0 if f.side == "left" else view.x - 56.0, clampf(f.off.y, 76.0, view.y - 120.0))
+		b.position = Vector2(12.0 if f.side == "left" else view.x - 56.0, clampf(f.off.y, FloatPanel.top, view.y - 120.0))
 	if _tabs[build].visible and _tabs[side].visible and _tabs[build].position.distance_to(_tabs[side].position) < 48.0:
 		_tabs[side].position.y += 52.0
 
@@ -98,6 +101,15 @@ func set_layout(d: Variant) -> void:
 func reset_layout() -> void:
 	build.home()
 	side.home()
+
+
+## Щелчок по участку горы: показать его на вкладке «Гора».
+func pick_cell(at: Vector2i) -> void:
+	cell_picked.emit(at)
+	build.show_group("base")
+	deep.cell.show_cell(at)
+	if at.x >= 0 and build.mode != FloatPanel.Mode.OPEN:
+		build.set_mode(FloatPanel.Mode.OPEN)
 
 
 func toggle(f: FloatPanel) -> void:
@@ -194,11 +206,18 @@ func setup(sim: Simulation) -> void:
 	build.setup(sim)
 	side.reset(sim)
 	bottom.setup(sim)
+	deep.setup(sim)
+	# Верхняя полоса стала выше или ниже: окна и баннер подвинутся за ней.
+	FloatPanel.top = 108.0 if deep.on() else 76.0
+	_banner.offset_top = FloatPanel.top
+	_banner.offset_bottom = FloatPanel.top
+	top.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
+	_settle()
 
 
 func _refresh_mini(sim: Simulation, selected: String) -> void:
 	_mini_id = selected
-	mini_card.visible = selected != "" and side.mode != FloatPanel.Mode.OPEN
+	mini_card.visible = selected != "" and side.mode != FloatPanel.Mode.OPEN and not deep.radio.visible
 	if not mini_card.visible:
 		return
 	var lv := sim.level_of(selected)
@@ -238,6 +257,9 @@ func refresh(sim: Simulation, selected: String, speed_index: int) -> void:
 	build.refresh(sim, selected)
 	side.refresh(sim, selected)
 	bottom.refresh(sim)
+	if deep.on():
+		deep.refresh()
+		deep.fit(_root.get_viewport_rect().size)
 	_refresh_mini(sim, selected)
 	_refresh_hint(sim)
 	(_tabs[side].get_node("Dot") as Panel).visible = side.news(sim)

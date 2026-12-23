@@ -29,7 +29,9 @@ const DEFAULTS := {
 	"snow": true, # false — снега нет, {"on": с, "off": с} — метель по расписанию
 	"ev_k": {}, # множитель улики: фон и вес в проверках
 	"stars": [], "hints": [],
+	"endless": false, # победы нет: партия идёт, пока игроку интересно
 }
+const DEEP := -1 # «Глубина»: длинная игра на одной базе
 ## Условие звезды: слова для игрока. Число подставляется, «min» — не меньше, иначе не больше.
 const STAT_TEXT := {
 	"peak": "Подозрение ни разу не выше %d%%",
@@ -50,7 +52,14 @@ static var _cache := {}
 
 static func by_id(id: int) -> Dictionary:
 	if not _cache.has(id):
+		if id < DEEP:
+			return {}
 		var d := DEFAULTS.duplicate(true)
+		if id == DEEP:
+			d.merge({"id": id, "rules": "deep", "name": "Глубина", "endless": true, "profile": "easy", "bal": {"start_money": 160.0, "passive": 0.45, "first": 260.0},
+				"items": ["sto", "crusher", "tunnel", "camo", "garage", "exchanger", "snowplow", "logistics", "runway"]}, true)
+			_cache[id] = d
+			return d
 		if id > 0:
 			var file := "res://data/levels/%02d.json" % id
 			if not ResourceLoader.exists(file):

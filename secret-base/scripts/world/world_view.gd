@@ -52,6 +52,8 @@ var rich := false # высокая графика: тени в залах
 var quality := 1
 var _areas: Array[Area3D] = []
 var _place: ForestView # то, что есть только в этом биоме
+var deep: DeepView # подземелье длинной игры вместо готовых залов
+var _old := Node3D.new() # ствол и клеть обычной игры
 var _time := 0.0
 var _bike_t := 6.0
 var _door := 0.0
@@ -126,12 +128,13 @@ func _environment() -> void:
 
 
 func _permanent() -> void:
-	Interiors.shaft(_under)
+	_under.add_child(_old)
+	Interiors.shaft(_old)
 	for y in [-27.0, -16.0, -6.0]:
-		Interiors.lamp(_under, Vector3(-41, y, -4), Layout.LIGHTS["shaft"], 10.0, 1.5)
+		Interiors.lamp(_old, Vector3(-41, y, -4), Layout.LIGHTS["shaft"], 10.0, 1.5)
 	_cage = Interiors.shaft_cage()
 	_cage.position = Vector3(-41, -20, -4.6)
-	_under.add_child(_cage)
+	_old.add_child(_cage)
 
 	_platform = Interiors.platform()
 	_platform.position = Vector3(-66, 0, -20)
@@ -298,6 +301,23 @@ func bind(s: Simulation) -> void:
 		_place = ForestView.new()
 		add_child(_place)
 		_place.setup(self, s)
+	if deep:
+		deep.queue_free()
+		deep = null
+	var is_deep := s.rules is DeepRules
+	_old.visible = not is_deep
+	diorama.ruler.visible = not is_deep
+	diorama.face_mat.set_shader_parameter("deep", is_deep)
+	diorama.face_mat.set_shader_parameter("dark", Vector2(-42, -120))
+	rig.set_deep(is_deep)
+	if is_deep:
+		deep = DeepView.new()
+		_under.add_child(deep)
+		deep.setup(self, s)
+		deep.attach()
+		s.rules.changed.connect(func(what: String) -> void:
+			if what == "rooms":
+				_vent_pipe())
 	vehicles.clear()
 	set_lift(0.0, 0.0)
 	lift_target_door = 0.0
@@ -327,25 +347,39 @@ func sync() -> void:
 	diorama.terrain_mat.set_shader_parameter("lift_hole", Vector4.ZERO)
 	for id: String in sim.level["items"]:
 		_rebuild(id)
+	if deep:
+		_vent_pipe()
+		deep.relabel()
 	for b in sim.builds:
 		_on_started(b["id"])
 	_refresh_cut()
 	_refresh_marks()
 
 
+## Труба вентиляции на вершину: в «Глубине» она кончается над залами.
+func _vent_pipe() -> void:
+	if sim.level_of("generator") > 0 and _sites.has("vent"):
+		return
+	var v: Node3D = null
+	if sim.level_of("generator") > 0:
+		v = Node3D.new()
+		v.position.z = SKIN
+		Interiors.vent(v, _vent_top(), DeepMap.TOP + DeepMap.H if deep else Layout.VENT.position.y)
+		var k := Kit.new()
+		k.cyl("concrete", Vector3(Layout.VENT_X, _vent_top(), -1.3), 1.5, 2.0, "y", 18)
+		k.cyl("dark", Vector3(Layout.VENT_X, _vent_top() + 1.02, -1.3), 1.1, 0.06, "y", 18)
+		k.put(v)
+	_set_node(_sites, "vent", v, self)
+	if deep:
+		_refresh_cut()
+
+
 func _rebuild(id: String) -> void:
 	var lvl := sim.level_of(id)
 	if Layout.ROOMS.has(id):
 		_set_node(_rooms, id, Interiors.build(id, lvl, self, _open_right(id)) if lvl > 0 else null, _under)
-		if id == "generator" and lvl > 0:
-			var v := Node3D.new()
-			v.position.z = SKIN
-			Interiors.vent(v, _vent_top())
-			var k := Kit.new()
-			k.cyl("concrete", Vector3(Layout.VENT_X, _vent_top(), -1.3), 1.5, 2.0, "y", 18)
-			k.cyl("dark", Vector3(Layout.VENT_X, _vent_top() + 1.02, -1.3), 1.1, 0.06, "y", 18)
-			k.put(v)
-			_set_node(_sites, "vent", v, self)
+		if id == "generator":
+			_vent_pipe()
 		return
 	match id:
 		"tunnel":
@@ -361,7 +395,7 @@ func _rebuild(id: String) -> void:
 				g = Structures.build(id, lvl, self)
 				var shaft_root := Node3D.new()
 				shaft_root.position = -g.position + Vector3(0, 0, SKIN)
-				Interiors.lift_shaft(shaft_root)
+				Interiors.lift_shaft(shaft_root, deep == null)
 				g.add_child(shaft_root)
 			_set_node(_sites, id, g, self)
 			_platform.visible = lvl > 0
@@ -520,16 +554,20 @@ func _dig_rect(id: String, p: float) -> Rect2:
 
 
 func _refresh_cut() -> void:
-	var holes: Array = [[Layout.SHAFT, Layout.LIGHTS["shaft"] * 0.8, 2.0]]
+	var holes: Array = [] if deep else [[Layout.SHAFT, Layout.LIGHTS["shaft"] * 0.8, 2.0]]
 	var plans: Array = []
 	for id in BASE_ROOMS:
-		if sim.level_of(id) > 0:
+		if not deep and sim.level_of(id) > 0:
 			holes.append([Layout.ROOMS[id], Layout.LIGHTS[id], 2.0])
 	if sim.level_of("garage") > 0:
 		holes.append([Layout.LIFT, Layout.LIGHTS["garage"] * 0.8, 2.0])
-		holes.append([Layout.LIFT_CORRIDOR, Layout.LIGHTS["garage"] * 0.8, 2.0])
+		if not deep:
+			holes.append([Layout.LIFT_CORRIDOR, Layout.LIGHTS["garage"] * 0.8, 2.0])
 	if sim.level_of("generator") > 0:
-		holes.append([Layout.VENT, Color.BLACK, 2.0])
+		var pipe := Layout.VENT
+		if deep:
+			pipe = Rect2(pipe.position.x, DeepMap.TOP + DeepMap.H, pipe.size.x, pipe.end.y - DeepMap.TOP - DeepMap.H)
+		holes.append([pipe, Color.BLACK, 2.0])
 	var tun := Vector4.ZERO
 	if sim.level_of("tunnel") > 0:
 		holes.append([Rect2(-70, 0.0, 140, Layout.TUNNEL_H), Layout.LIGHTS["tunnel"], 2.0])
@@ -564,6 +602,8 @@ func _refresh_cut() -> void:
 ## Ходы между готовыми залами каждого горизонта.
 func _link_rects() -> Array[Rect2]:
 	var out: Array[Rect2] = []
+	if deep:
+		return out
 	for line in [LEVEL_A, LEVEL_B]:
 		var x := Layout.SHAFT.end.x
 		for id in line:
@@ -718,6 +758,8 @@ func step(dt: float, real_dt: float) -> void:
 	_intel(dt)
 	if _place:
 		_place.step(sim, dt)
+	if deep:
+		deep.step(dt)
 	_land()
 	_under.visible = rig.clip < 70.0
 	for id in _labels:
@@ -728,6 +770,8 @@ func step(dt: float, real_dt: float) -> void:
 		_frame.visible = fmod(Time.get_ticks_msec() / 1000.0, 1.0) < 0.8
 	if real_dt > 0.0:
 		_update_labels()
+		if deep:
+			deep.refresh_names()
 
 
 ## Качество: 0 — слабая машина, 2 — всё включено.

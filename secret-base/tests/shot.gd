@@ -62,6 +62,11 @@ func _setup(main: Node, name: String) -> void:
 	if name.begins_with("lv"):
 		_level(main, name)
 		return
+	if name.begins_with("deep"): # deep<файл партии>_<горизонт или окно>
+		var d: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("%s/%s.json" % [_out.get_base_dir(), "deep_1_" + name.get_slice("_", 1)]))
+		main.start_with(Simulation.from_dict(d))
+		_deep(main, name.get_slice("_", 2))
+		return
 	var s := Simulation.new(3)
 	var lv: Dictionary = {} if name == "start" else (LEVELS_MID if name.get_slice("_", 0) in ["mid", "scan", "drone", "lose", "far", "smoke", "lift", "adit"] else LEVELS_FULL)
 	for id in lv:
@@ -192,3 +197,32 @@ func _aim(main: Node, target: Vector3, dist: float, yaw: float, pitch: float) ->
 	r._d = dist
 	r._y = yaw
 	r._p = pitch
+
+
+func _deep(main: Node, what: String) -> void:
+	var rig: CameraRig = main.world.rig
+	if what.is_valid_int():
+		rig.target = Vector3(0, DeepMap.floor_y(what.to_int()), -6)
+		rig.dist = 170.0 if what.length() > 1 and what[0] == "0" else 300.0
+		rig._limit()
+	else:
+		rig.target = Vector3(0, -30, -6)
+	rig._t = rig.target
+	rig._d = rig.dist
+	var r: DeepRules = main.sim.rules
+	match what:
+		"people", "science", "deals", "notes": main.hud.deep.open(what)
+		"event": DeepCards.event(main.hud.screens, main.sim, "lange1")
+		"act": DeepCards.act(main.hud.screens, 3)
+		"end":
+			r.ending = "end_knock"
+			DeepCards.ending(main.hud.screens, main.sim)
+		"away": DeepCards.away(main.hud.screens, 29000.0, {"money": 320.0, "sci": 85.0, "mat": 140.0})
+		"empty", "room", "rock":
+			for f in r.depth():
+				for c in DeepData.COLS:
+					var open := r.is_open(f, c) and c != DeepRules.SHAFT
+					var full := not r.room_at(f, c).is_empty()
+					if what == "empty" and open and not full or what == "room" and full and r.slots(r.room_at(f, c)) > 0 and f > 0 or what == "rock" and r.known[DeepRules._i(f, c)] == 1 and not r.is_open(f, c) and r.find[DeepRules._i(f, c)] != "":
+						main.hud.pick_cell(Vector2i(f, c))
+						return

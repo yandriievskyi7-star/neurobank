@@ -3,10 +3,12 @@ extends RefCounted
 ## Локальные сохранения: user://saves/*.json. Новый файл сначала проверяется, прежний остаётся как .bak.
 
 const DIR := "user://saves"
-const SLOTS: Array[String] = ["auto", "quick", "slot1", "slot2", "slot3"]
+const SLOTS: Array[String] = ["deep", "auto", "quick", "slot1", "slot2", "slot3"]
 
 ## Почему последнее чтение не удалось: "" / "empty" / "broken" / "newer".
 static var error := ""
+## Сколько секунд прошло с записи, которую прочли последней.
+static var away := 0.0
 
 
 static func path(slot: String) -> String:
@@ -17,6 +19,7 @@ static func save(slot: String, sim: Simulation) -> bool:
 	DirAccess.make_dir_recursive_absolute(DIR)
 	var data := sim.to_dict()
 	data["saved_at"] = Time.get_datetime_string_from_system(false, true)
+	data["unix"] = Time.get_unix_time_from_system()
 	# full_precision: иначе состояние после загрузки чуть разойдётся с исходным.
 	return write_text(path(slot), JSON.stringify(data, "\t", true, true))
 
@@ -48,6 +51,7 @@ static func write_text(file: String, text: String) -> bool:
 
 static func load_slot(slot: String) -> Simulation:
 	var d := read(slot)
+	away = maxf(0.0, Time.get_unix_time_from_system() - float(d["unix"])) if d.get("unix") is float else 0.0
 	return Simulation.from_dict(d) if not d.is_empty() else null
 
 

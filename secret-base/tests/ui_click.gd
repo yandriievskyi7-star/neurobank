@@ -27,7 +27,7 @@ func _run() -> void:
 	Campaign.forget()
 	main.hud.screens.show_start()
 	await _wait(2)
-	await _press(main, "Кампания")
+	await _press(main, "Кампания: 12 коротких заданий")
 	check(main.hud.screens.kind == "map", "открывается карта кампании")
 	check(_button(main, "2").disabled and _button(main, "7").disabled, "закрытые уровни не нажимаются")
 	await _press(main, "1")

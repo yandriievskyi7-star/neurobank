@@ -39,7 +39,7 @@ func upkeep(sim: Simulation) -> float:
 
 
 func net_income(sim: Simulation) -> float:
-	return legal_income(sim) - upkeep(sim)
+	return legal_income(sim) - upkeep(sim) - sim.rules.wages(sim)
 
 
 func pile_tolerance(sim: Simulation) -> float:

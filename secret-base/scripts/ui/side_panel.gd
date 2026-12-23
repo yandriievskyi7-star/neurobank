@@ -26,6 +26,8 @@ var _active_rows := {}
 var _log: RichTextLabel
 var _log_key := ""
 var _selected := ""
+var _quest: Control
+var _tab_row: HBoxContainer
 
 
 func _ready() -> void:
@@ -34,6 +36,7 @@ func _ready() -> void:
 	var tabs := HBoxContainer.new()
 	tabs.add_theme_constant_override("separation", 4)
 	col.add_child(tabs)
+	_tab_row = tabs
 	_tabs = UiKit.toggle_group(["Улики", "Контракты", "Журнал"], show_page)
 	for b in _tabs:
 		b.size_flags_horizontal = SIZE_EXPAND_FILL
@@ -60,6 +63,29 @@ func _ready() -> void:
 	for p in _pages:
 		col.add_child(p)
 	show_page(0)
+
+
+## Первая вкладка «Глубины»: задание и то, что мешает.
+func add_quest() -> VBoxContainer:
+	var g := _tabs[0].button_group
+	var b := UiKit.button("Задание", show_page.bind(3))
+	b.toggle_mode = true
+	b.button_group = g
+	b.size_flags_horizontal = SIZE_EXPAND_FILL
+	_tab_row.add_child(b)
+	_tab_row.move_child(b, 0)
+	_tabs.append(b)
+	var col := VBoxContainer.new()
+	_quest = _scroll(col)
+	_pages.append(_quest)
+	body.add_child(_quest)
+	return col
+
+
+func set_deep(on: bool) -> void:
+	custom_minimum_size.x = 372 if on else 318
+	_tabs[3].visible = on
+	show_page(3 if on else 0)
 
 
 ## Новая партия: строки держат данные старой, их надо собрать заново.
