@@ -27,7 +27,12 @@ func _run() -> void:
 		if absi(x) > 56:
 			road = maxf(road, Layout.height(x, Layout.ROAD_Z))
 	check(road < 0.05, "дорога до порталов лежит на ровном (%.2f)" % road)
-	check(UiKit.money(1234567.0) == "1 234 567" and UiKit.money(-1500.0) == "−1 500" and UiKit.money(999.0) == "999", "разделители тысяч")
+	var shown := []
+	for code in ["ru", "en", "de", "tr"]:
+		Loc.setup(code)
+		shown.append(UiKit.money(-1234567.0) + " " + UiKit.money(999.0) + " " + Loc.percent(50.0))
+	Loc.setup("ru")
+	check(shown == ["−1\u00a0234\u00a0567 999 50%", "−1,234,567 999 50%", "−1.234.567 999 50\u00a0%", "−1.234.567 999 %50"], "числа и проценты по правилам языка")
 
 	var main: Node = load("res://scenes/main.tscn").instantiate()
 	main.no_saves = true

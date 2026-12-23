@@ -15,7 +15,7 @@ var next_offer := 12.0
 var next_id := 1
 
 
-## Легальный доход, тыс. ₽/мин.
+## Легальный доход, тыс. $/мин.
 func legal_income(sim: Simulation) -> float:
 	var total: float = sim.bal["base_income"]
 	for id in sim.levels:
@@ -89,11 +89,11 @@ func _finish(sim: Simulation, c: Dictionary, ok: bool) -> void:
 		money += c["reward"]
 		if c["type"] == "transit":
 			sim.traffic.add_out(3)
-		sim.log_event("good", "Контракт выполнен: %s (+%d тыс. ₽)", [c["title"], roundi(c["reward"])])
+		sim.log_event("good", "Контракт выполнен: %s (+%d тыс. $)", [c["title"], roundi(c["reward"])])
 	else:
 		var fine: float = c["reward"] * 0.25
 		money = maxf(0.0, money - fine)
-		sim.log_event("warn", "Контракт сорван: %s (−%d тыс. ₽)", [c["title"], roundi(fine)])
+		sim.log_event("warn", "Контракт сорван: %s (−%d тыс. $)", [c["title"], roundi(fine)])
 
 
 func _make_offer(sim: Simulation) -> void:
@@ -126,7 +126,7 @@ func _make_offer(sim: Simulation) -> void:
 			o.merge({"title": "Расчистка перевала", "dur": 45.0, "reward": float(sim.rng.randi_range(26, 40))})
 	o["reward"] = roundf(o["reward"] * sim.bal["contract"])
 	offers.append(o)
-	sim.log_event("info", "Новый контракт: %s (%d тыс. ₽)", [o["title"], roundi(o["reward"])])
+	sim.log_event("info", "Новый контракт: %s (%d тыс. $)", [o["title"], roundi(o["reward"])])
 
 
 ## Успеет ли дробилка с нынешним отвалом: сколько щебня выйдет за оставшийся срок.

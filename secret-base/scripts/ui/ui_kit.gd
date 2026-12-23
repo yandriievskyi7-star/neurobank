@@ -192,11 +192,7 @@ static func heat_color(v: float) -> Color:
 
 
 static func money(v: float) -> String:
-	var n := roundi(v)
-	var s := str(absi(n))
-	for i in range(s.length() - 3, 0, -3):
-		s = s.insert(i, " ")
-	return ("−" if n < 0 else "") + s
+	return Loc.num(v)
 
 
 static func kind_color(kind: String) -> Color:

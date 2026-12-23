@@ -23,7 +23,7 @@ func _run() -> void:
 	Loc.setup("ru")
 	await _press(main, "Новая игра")
 	check(not main.hud.screens.visible, "«Новая игра» закрывает меню")
-	await _press(main, "Построить: 60 тыс. ₽, 20 с")
+	await _press(main, "Построить: 60 тыс. $, 20 с")
 	check(main.sim.is_building("sto"), "кнопка карточки запускает стройку СТО")
 	await _press(main, "Прикрытие")
 	check(main.hud.build._group == "cover", "вкладка «Прикрытие»")

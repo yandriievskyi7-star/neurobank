@@ -94,4 +94,9 @@ static func _parse(file: String) -> Dictionary:
 
 ## Перенос старых версий по одной ступени.
 static func _migrate(d: Dictionary) -> Dictionary:
+	# Журнал хранит ключи перевода: раньше суммы были в рублях.
+	if d.get("log") is Array:
+		for e in d["log"]:
+			if e is Dictionary and e.get("text") is String:
+				e["text"] = (e["text"] as String).replace("тыс. ₽", "тыс. $")
 	return d

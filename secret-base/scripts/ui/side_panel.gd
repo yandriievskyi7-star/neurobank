@@ -132,7 +132,7 @@ func refresh(sim: Simulation, selected: String) -> void:
 		var v: float = sim.intel.evidence[k]
 		_ev[k]["bar"].value = v
 		UiKit.tint(_ev[k]["bar"], UiKit.heat_color(v))
-		_ev[k]["val"].text = "%d%%" % roundi(v * 100)
+		_ev[k]["val"].text = Loc.percent(v * 100)
 		_ev[k]["fix"].visible = v > 0.12
 		_ev[k]["fix"].text = Loc.t("Поможет: ") + Loc.low(Loc.t(Intel.INFO[k]["fix"]))
 	var tr := sim.traffic
@@ -182,7 +182,7 @@ static func button_state(sim: Simulation, id: String, btn: Button, stop: Label) 
 		btn.disabled = why != ""
 		stop.visible = why != ""
 		stop.text = BuildPanel.why_text(sim, id, why)
-		btn.text = Loc.t("%s: %d тыс. ₽") % [Loc.t("Построить" if lv == 0 else "Улучшить"), sim.cost_of(id, lv + 1)]
+		btn.text = Loc.t("%s: %d тыс. $") % [Loc.t("Построить" if lv == 0 else "Улучшить"), sim.cost_of(id, lv + 1)]
 
 
 func _refresh_contracts(sim: Simulation) -> void:
@@ -225,7 +225,7 @@ func _contract(c: Dictionary, offer: bool, can: bool) -> Control:
 	var n := UiKit.label(Loc.t(c["title"]), 14, UiKit.INK, true)
 	n.size_flags_horizontal = SIZE_EXPAND_FILL
 	head.add_child(n)
-	head.add_child(UiKit.label(Loc.t("+%d тыс. ₽") % roundi(c["reward"]), 13, UiKit.GOOD))
+	head.add_child(UiKit.label(Loc.t("+%d тыс. $") % roundi(c["reward"]), 13, UiKit.GOOD))
 	col.add_child(head)
 	var txt := UiKit.para("", 12)
 	col.add_child(txt)

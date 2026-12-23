@@ -20,9 +20,9 @@ const EVIDENCE: Array[String] = ["spoil", "traffic", "heat", "jam", "entrance", 
 const PASSIVE := {"spoil": 9.0, "traffic": 8.0, "heat": 6.0, "jam": 3.0, "entrance": 2.1, "tracks": 5.0, "grid": 4.0}
 
 const EVENTS := {
-	"satellite": {"name": "Спутниковая съёмка", "dur": 14.0, "clean": "Снимки чистые", "weights": {"spoil": 17.0, "heat": 14.0, "entrance": 4.9, "tracks": 9.0}},
-	"drone": {"name": "Облёт дроном", "dur": 18.0, "clean": "Дрон ничего не нашёл", "weights": {"heat": 11.0, "entrance": 7.0, "tracks": 8.0, "spoil": 6.0}},
-	"inspection": {"name": "Проверка гаража", "dur": 18.0, "clean": "Инспектор уехал ни с чем", "weights": {"traffic": 18.0, "jam": 8.0, "grid": 6.0, "lift": 16.0}},
+	"satellite": {"name": "Спутниковая съёмка", "begin": "Спутниковая съёмка началась", "dur": 14.0, "clean": "Снимки чистые", "weights": {"spoil": 17.0, "heat": 14.0, "entrance": 4.9, "tracks": 9.0}},
+	"drone": {"name": "Облёт дроном", "begin": "Облёт дроном начался", "dur": 18.0, "clean": "Дрон ничего не нашёл", "weights": {"heat": 11.0, "entrance": 7.0, "tracks": 8.0, "spoil": 6.0}},
+	"inspection": {"name": "Проверка гаража", "begin": "Проверка гаража началась", "dur": 18.0, "clean": "Инспектор уехал ни с чем", "weights": {"traffic": 18.0, "jam": 8.0, "grid": 6.0, "lift": 16.0}},
 }
 const DECAY := 3.0 # естественный спад, %/мин
 const FINAL_WARN := 9.0
@@ -121,10 +121,7 @@ func _step_event(sim: Simulation, dt: float) -> void:
 			event["phase"] = "active"
 			event["dur"] = EVENTS[event["type"]]["dur"]
 			event["t"] = event["dur"]
-			if event["type"] == "drone":
-				sim.log_event("warn", "Облёт дроном начался")
-			else:
-				sim.log_event("warn", "%s началась", [EVENTS[event["type"]]["name"]])
+			sim.log_event("warn", EVENTS[event["type"]]["begin"])
 			sim.intel_changed.emit()
 		else:
 			_resolve(sim)

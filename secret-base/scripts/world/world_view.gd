@@ -589,7 +589,7 @@ func _update_labels() -> void:
 		var lvl := sim.level_of(id)
 		var text := Loc.up(Loc.t(Catalog.item(id)["name"]))
 		if not b.is_empty():
-			text += "  %d%%" % int(100.0 * b["t"] / b["dur"])
+			text += "  " + Loc.percent(floorf(100.0 * b["t"] / b["dur"]))
 			l.modulate = Color(1.0, 0.72, 0.35)
 		elif lvl > 0:
 			l.modulate = Color(0.86, 0.89, 0.92)
@@ -861,7 +861,7 @@ func _intel(dt: float) -> void:
 			var size := 4.0 + v * 7.0
 			s.get_node("Ring0").scale = Vector3(size, 1, size)
 			s.get_node("Ring1").scale = Vector3.ONE * size * lerpf(0.35, 0.95, pulse)
-			(s.get_node("Text") as Label3D).text = "%s %d%%" % [Loc.t(Intel.INFO[id]["name"]), roundi(v * 100)]
+			(s.get_node("Text") as Label3D).text = "%s %s" % [Loc.t(Intel.INFO[id]["name"]), Loc.percent(v * 100)]
 			# Подпись ищет место выше круга, пока не перестанет задевать соседние.
 			var label: Label3D = s.get_node("Text")
 			var box := label.get_aabb().size

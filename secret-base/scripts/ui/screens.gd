@@ -144,10 +144,10 @@ func show_settings(from: String) -> void:
 	_language_row()
 	_row("Музыка", ["Выкл", "Вкл"], int(sound["Music"]), func(i: int) -> void: volume_picked.emit("Music", i == 1))
 	_row("Звуки", ["Выкл", "Вкл"], int(sound["Sfx"]), func(i: int) -> void: volume_picked.emit("Sfx", i == 1))
-	_row("Размер интерфейса", SCALES.map(func(k: float) -> String: return "%d%%" % roundi(k * 100)), SCALES.find(ui_scale), func(i: int) -> void:
+	_row("Размер интерфейса", SCALES.map(func(k: float) -> String: return Loc.percent(k * 100)), SCALES.find(ui_scale), func(i: int) -> void:
 		ui_scale = SCALES[i]
 		scale_picked.emit(ui_scale))
-	_row("Непрозрачность окон", ALPHAS.map(func(k: float) -> String: return "%d%%" % roundi(k * 100)), ALPHAS.find(ui_alpha), func(i: int) -> void:
+	_row("Непрозрачность окон", ALPHAS.map(func(k: float) -> String: return Loc.percent(k * 100)), ALPHAS.find(ui_alpha), func(i: int) -> void:
 		ui_alpha = ALPHAS[i]
 		alpha_picked.emit(ui_alpha))
 	_row("Пауза, когда окно не активно", ["Выкл", "Вкл"], int(flags["focus_pause"]), func(i: int) -> void: flag_picked.emit("focus_pause", i == 1))
@@ -260,7 +260,7 @@ func show_end(sim: Simulation) -> void:
 		b.value = c[1]
 		UiKit.tint(b, UiKit.BAD if i == 0 and not sim.won else UiKit.AMBER)
 		row.add_child(b)
-		var v := UiKit.label("%d%%" % roundi(c[1] * 100), 13, UiKit.DIM)
+		var v := UiKit.label(Loc.percent(c[1] * 100), 13, UiKit.DIM)
 		v.custom_minimum_size.x = 40
 		v.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 		row.add_child(v)

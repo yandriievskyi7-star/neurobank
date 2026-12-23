@@ -25,7 +25,7 @@ func _ready() -> void:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 30)
 	add_child(row)
-	_money = _cell(row, "Бюджет, тыс. ₽", 96)
+	_money = _cell(row, "Бюджет, тыс. $", 96)
 	_income = _cell(row, "Доход в минуту", 96)
 	_clock = _cell(row, "Время", 128)
 

@@ -11,6 +11,7 @@ const CJK := {"zh": "SC", "ja": "JP", "ko": "KR"}
 
 
 static var EN := {}
+static var _cur := "en"
 static var _tables := {}
 static var _lower := {}
 static var _fonts: Array[Font] = []
@@ -21,17 +22,23 @@ static func setup(locale := "") -> void:
 	if _tables.is_empty():
 		_register()
 	if not LANGS.has(locale):
-		locale = OS.get_locale_language()
-		if locale in ["be", "kk"]:
-			locale = "ru"
-		if not LANGS.has(locale):
-			locale = "en"
+		locale = closest(OS.get_locale())
+	_cur = locale
 	_lower.clear()
 	for k: String in EN:
 		_lower[k.to_lower()] = low(_tables[locale][k], locale)
 	_set_fallbacks(locale)
 	TranslationServer.set_locale(locale)
 	DisplayServer.window_set_title(_tables[locale]["Объект-30: Под горой"])
+
+
+## Код системы вида «pt_PT»: точное совпадение, потом язык, потом английский.
+static func closest(system: String) -> String:
+	var base := system.get_slice("_", 0).get_slice("-", 0)
+	for code: String in [system, base, "ru" if base in ["be", "kk"] else "en"]:
+		if LANGS.has(code):
+			return code
+	return "en"
 
 
 static func _register() -> void:
@@ -69,7 +76,7 @@ static func _set_fallbacks(locale: String) -> void:
 
 
 static func current() -> String:
-	return TranslationServer.get_locale().left(2)
+	return _cur
 
 
 ## Строчные внутри фразы. В немецком существительные остаются с большой буквы, в турецком свои пары I/ı и İ/i.
@@ -85,6 +92,23 @@ static func up(s: String) -> String:
 	if current() == "tr":
 		s = s.replace("i", "İ")
 	return s.to_upper()
+
+
+## Число с разделителем тысяч, принятым в языке.
+static func num(v: float) -> String:
+	var n := roundi(v)
+	var s := str(absi(n))
+	var gap: String = {"en": ",", "zh": ",", "ja": ",", "ko": ",", "de": ".", "es": ".", "pt": ".", "it": ".", "tr": "."}.get(current(), "\u00a0")
+	for i in range(s.length() - 3, 0, -3):
+		s = s.insert(i, gap)
+	return ("−" if n < 0 else "") + s
+
+
+static func percent(v: float) -> String:
+	match current():
+		"tr": return "%%%d" % roundi(v)
+		"de", "fr": return "%d\u00a0%%" % roundi(v)
+	return "%d%%" % roundi(v)
 
 
 static func t(s: String) -> String:

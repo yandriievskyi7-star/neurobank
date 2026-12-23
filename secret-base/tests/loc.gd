@@ -81,6 +81,13 @@ func _run() -> void:
 	# Каждый шаблон журнала и каталога обязан иметь перевод с теми же подстановками.
 	var ph := RegEx.create_from_string("%[0-9.]*[a-z%]")
 	var found := func(x: String) -> Array: return ph.search_all(x).map(func(m: RegExMatch) -> String: return m.get_string())
+	# Подстановки идут по порядку, а знак процента вправе переехать: «%50» по-турецки.
+	var same := func(a: Array, b: Array) -> bool:
+		var arg := func(x: String) -> bool: return x != "%%"
+		return a.filter(arg) == b.filter(arg) and a.count("%%") == b.count("%%")
+	for pair: Array in [["pt_PT", "pt"], ["zh_TW", "zh"], ["en_GB", "en"], ["be_BY", "ru"], ["sv_SE", "en"], ["", "en"]]:
+		if Loc.closest(pair[0]) != pair[1]:
+			_bad["%s -> %s" % [pair[0], Loc.closest(pair[0])]] = "язык системы"
 	for code: String in Loc.LANGS:
 		Loc.setup(code)
 		var table: Dictionary = Loc._tables[code]
@@ -89,7 +96,7 @@ func _run() -> void:
 				_bad[code + ": " + k] = "нет строки"
 				continue
 			var v: String = table[k]
-			if ("%s" in k or "%d" in k or "%." in k) and found.call(k) != found.call(v):
+			if ("%s" in k or "%d" in k or "%." in k) and not same.call(found.call(k), found.call(v)):
 				_bad[code + ": " + k] = "подстановки"
 			if str(main.atr(k)) != v or Loc.t(k) != v:
 				_bad[code + ": " + k] = "показан другой текст"
@@ -99,6 +106,9 @@ func _run() -> void:
 				var u := (c as String).unicode_at(0)
 				if u > 32 and not Loc._fonts.any(func(f: Font) -> bool: return f.has_char(u) or f.fallbacks.any(func(g: Font) -> bool: return g.has_char(u))):
 					_bad["%s: %s в «%s»" % [code, c, v]] = "нет знака в шрифте"
+	for type in Intel.EVENTS:
+		if not Loc.EN.has(Intel.EVENTS[type]["begin"]):
+			_bad[Intel.EVENTS[type]["begin"]] = "журнал"
 	for f in ["simulation", "economy", "intel"]:
 		var src := FileAccess.get_file_as_string("res://scripts/sim/%s.gd" % f)
 		for m in RegEx.create_from_string("log_event\\(\"\\w+\", \"([^\"]+)\"").search_all(src):

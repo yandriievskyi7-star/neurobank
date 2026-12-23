@@ -7,6 +7,7 @@ ROOT = pathlib.Path(__file__).parent.parent / "assets/lang"
 LANGS = "en uk de fr es pt it pl tr zh ja ko".split()
 tables = {c: json.loads((ROOT / f"{c}.json").read_text("utf8")) for c in LANGS}
 marks = re.compile(r"%[0-9.]*[a-z%]")
+args = lambda s: [m for m in marks.findall(s) if m != "%%"]
 bad = 0
 for line in pathlib.Path(sys.argv[1]).read_text("utf8").splitlines():
     if not line.strip() or line.startswith("#"):
@@ -21,7 +22,7 @@ for line in pathlib.Path(sys.argv[1]).read_text("utf8").splitlines():
         bad += 1
         continue
     for code, text in zip(LANGS, rest):
-        if "%" in key and marks.findall(key) != marks.findall(text) and re.search(r"%[ds.]", key):
+        if "%" in key and [args(key), key.count("%%")] != [args(text), text.count("%%")] and re.search(r"%[ds.]", key):
             print("подстановки", code, ":", key, "->", text)
             bad += 1
         if re.search("[ыэъёЫЭЪЁ]" if code == "uk" else "[А-Яа-яЁё]", text):

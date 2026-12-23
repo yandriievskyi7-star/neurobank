@@ -110,7 +110,7 @@ func refresh(sim: Simulation, selected: String) -> void:
 			c["info"].text = Loc.t(next["effect"]) + ("\n" + Loc.t("Не хватает энергии: строим медленнее") if sim.power_demand() > sim.power_capacity() else "")
 			var why := sim.block_reason(id)
 			c["btn"].disabled = why != ""
-			var price := Loc.t("%d тыс. ₽, %d с") % [sim.cost_of(id, lv + 1), ceili(next["time"] / sim.build_speed())]
+			var price := Loc.t("%d тыс. $, %d с") % [sim.cost_of(id, lv + 1), ceili(next["time"] / sim.build_speed())]
 			c["btn"].text = Loc.t("Построить: " if lv == 0 else "Улучшить: ") + price
 			c["stop"].visible = why != ""
 			c["stop"].text = why_text(sim, id, why)
