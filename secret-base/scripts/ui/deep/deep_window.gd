@@ -111,9 +111,10 @@ func _people(root: VBoxContainer) -> void:
 	mood.size_flags_vertical = SIZE_SHRINK_CENTER
 	mood.text = Loc.t("Настроение идёт к %s") % Loc.percent(rules.mood_target()) + ": " + ", ".join(rules.mood_parts().map(func(p: Array) -> String: return "%s %s%d" % [Loc.low(Loc.t(p[0])), "+" if p[1] >= 0 else "−", absi(p[1])]))
 	top.add_child(mood)
-	var fill := UiKit.button("Расставить свободных", func() -> void: rules.autofill(sim), "Каждый встанет туда, где он сильнее")
+	var fill := UiKit.button("Расставить свободных", func() -> void: rules.autofill(sim), "Каждый встанет туда, где он сильнее и нужнее")
 	fill.disabled = not rules.staff.any(func(m: Dictionary) -> bool: return m["room"] == 0)
 	top.add_child(fill)
+	top.add_child(UiKit.button("Переставить всех", func() -> void: rules.reshuffle(sim), "Снимет всех с мест и расставит заново под то, чего базе не хватает"))
 	var cols := DeepKit.row(root, 16)
 	var left := DeepKit.box(cols, 4)
 	left.size_flags_stretch_ratio = 2.1
@@ -158,7 +159,7 @@ func _worker(parent: Control, m: Dictionary) -> void:
 	parent.add_child(card)
 	var col := DeepKit.box(card, 2)
 	var row := DeepKit.row(col, 8)
-	var n := UiKit.label(m["n"], 14, UiKit.INK, true)
+	var n := UiKit.label(Loc.t(m["n"]), 14, UiKit.INK, true)
 	n.custom_minimum_size.x = 128
 	n.clip_text = true
 	row.add_child(n)
@@ -225,7 +226,7 @@ func _applicant(parent: Control, a: Dictionary) -> void:
 	parent.add_child(card)
 	var col := DeepKit.box(card, 4)
 	var row := DeepKit.row(col)
-	row.add_child(DeepKit.wide(UiKit.label(a["n"], 14, UiKit.INK, true)))
+	row.add_child(DeepKit.wide(UiKit.label(Loc.t(a["n"]), 14, UiKit.INK, true)))
 	row.add_child(UiKit.label(Loc.t("ур. %d") % a["lvl"], 12, UiKit.DIM))
 	_skills(DeepKit.row(col, 4), a)
 	col.add_child(UiKit.para(_trait(a), 12))
@@ -366,7 +367,7 @@ func _offer(parent: Control, o: Dictionary) -> void:
 	flow.add_theme_constant_override("v_separation", 5)
 	col.add_child(flow)
 	for m: Dictionary in pool.slice(0, 10):
-		var b := UiKit.button("%s %d" % [m["n"], m["sk"][d["skill"]]], func() -> void:
+		var b := UiKit.button("%s %d" % [Loc.t(m["n"]), m["sk"][d["skill"]]], func() -> void:
 			if m["id"] in _team:
 				_team.erase(m["id"])
 			elif _team.size() < 4:

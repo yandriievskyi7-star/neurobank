@@ -427,5 +427,13 @@
  "Здесь нельзя: ": "Tutaj niedostępne: ",
  " (у вас %d)": " (masz %d)",
  "Цель: ": "Cel: ",
- "Главный зал базы": "Główna hala bazy"
+ "Главный зал базы": "Główna hala bazy",
+ "Глубина": "Głębia",
+ "Глубина, автосохранение": "Głębia, autozapis",
+ "«Глубина» — одна база на много часов. Тридцать горизонтов вниз, залы где захотите, свои люди, наука и чей-то стук снизу. Наверху тем временем скучный дорожный бизнес.": "„Głębia” to jedna baza na wiele godzin. Trzydzieści poziomów w dół, sale, gdzie chcesz, własni ludzie, nauka i czyjeś pukanie z dołu. Na górze tymczasem nudny przydrożny biznes.",
+ "Глубина: новая база": "Głębia: nowa baza",
+ "Кампания: 12 коротких заданий": "Kampania: 12 krótkich misji",
+ "Начать новую базу?": "Zacząć nową bazę?",
+ "Прежняя база останется в автосохранении, пока новая не проживёт день. Чтобы не потерять её, сохраните в слот.": "Poprzednia baza zostanie w autozapisie, dopóki nowa nie przetrwa dnia. Aby jej nie stracić, zapisz ją na osobnym miejscu.",
+ "Начать новую базу": "Zacznij nową bazę"
 }

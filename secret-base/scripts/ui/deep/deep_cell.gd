@@ -101,7 +101,10 @@ func _act(parent: Control, text: Callable, why: Callable, action: Callable, loud
 		b.text = text.call()
 		b.disabled = no != ""
 		stop.text = Loc.t(no)
-		stop.visible = no != "")
+		# Две кнопки подряд молчат по одной причине: хватит сказать её раз.
+		var i := stop.get_index()
+		var above := parent.get_child(i - 2) as Label if i > 1 else null
+		stop.visible = no != "" and not (above and above.visible and above.text == stop.text))
 	return b
 
 
@@ -314,7 +317,7 @@ func _crew(r: Dictionary, skill: String) -> void:
 	head.add_child(UiKit.label(DeepData.SKILLS[skill], 12, UiKit.DIM))
 	for m: Dictionary in team:
 		var row := DeepKit.row(self)
-		row.add_child(DeepKit.wide(UiKit.label(m["n"], 13)))
+		row.add_child(DeepKit.wide(UiKit.label(Loc.t(m["n"]), 13)))
 		row.add_child(UiKit.label(str(m["sk"][skill]), 13, UiKit.AMBER, true))
 		row.add_child(UiKit.icon_button("close", func() -> void: rules.assign(sim, m, 0), "Снять со смены", 24))
 	if team.size() >= rules.slots(r):
@@ -324,6 +327,6 @@ func _crew(r: Dictionary, skill: String) -> void:
 		add_child(UiKit.para("Свободных людей нет. Нанять можно в окне «Люди».", 12, UiKit.AMBER))
 		add_child(UiKit.button("Люди", func() -> void: hud.deep.open("people")))
 	for m: Dictionary in free:
-		var b := UiKit.button(Loc.t("Назначить: %s, %d") % [m["n"], m["sk"][skill]], func() -> void: rules.assign(sim, m, r["id"]), Loc.t(DeepData.TRAITS[m["tr"]]["text"]) if m["known"] else "")
+		var b := UiKit.button(Loc.t("Назначить: %s, %d") % [Loc.t(m["n"]), m["sk"][skill]], func() -> void: rules.assign(sim, m, r["id"]), Loc.t(DeepData.TRAITS[m["tr"]]["text"]) if m["known"] else "")
 		b.clip_text = true
 		add_child(b)

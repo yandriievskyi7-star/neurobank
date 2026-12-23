@@ -10,6 +10,7 @@ var decisions := 0
 var t_sim := 0.0
 var t_bot := 0.0
 var _last := 0.0
+var _shuffled := 0.0
 var _rng := RandomNumberGenerator.new()
 var lazy := 1.0 # во сколько раз реже смотрит на базу
 
@@ -102,13 +103,20 @@ func _tech() -> void:
 
 
 func _wanted_tech() -> String:
+	# Копит не только на текущее задание: смотрит и на те, что впереди.
+	for q in range(r.quest, mini(r.quest + 7, DeepStory.QUESTS.size())):
+		var id := _tech_for(DeepStory.QUESTS[q]["goal"])
+		if id != "":
+			return id
+	return ""
+
+
+func _tech_for(g: Dictionary) -> String:
 	var want := ""
-	if r.quest < DeepStory.QUESTS.size():
-		var g: Dictionary = DeepStory.QUESTS[r.quest]["goal"]
-		if g.has("room"):
-			want = DeepData.ROOMS[g["room"]].get("tech", "")
-		elif g.has("depth") or g.has("notes"):
-			want = DeepData.LAYERS[DeepData.layer(mini(r.depth(), DeepData.FLOORS - 1))]["tech"]
+	if g.has("room"):
+		want = DeepData.ROOMS[g["room"]].get("tech", "")
+	elif g.has("depth") or g.has("notes"):
+		want = DeepData.LAYERS[DeepData.layer(mini(r.depth(), DeepData.FLOORS - 1))]["tech"]
 	while want != "" and not r.has(want):
 		var miss := ""
 		for n in DeepData.TECH[want]["need"]:
@@ -135,6 +143,10 @@ func _people() -> void:
 			if m["room"] == -1:
 				r.assign(s, m, 0)
 	r.autofill(s)
+	if s.time - _shuffled > 300.0:
+		_shuffled = s.time
+		r.reshuffle(s)
+		did()
 
 
 func _buy() -> void:

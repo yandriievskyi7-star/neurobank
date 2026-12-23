@@ -427,5 +427,13 @@
  "Здесь нельзя: ": "No disponible aquí: ",
  " (у вас %d)": " (tienes %d)",
  "Цель: ": "Meta: ",
- "Главный зал базы": "La sala principal de la base"
+ "Главный зал базы": "La sala principal de la base",
+ "Глубина": "Las profundidades",
+ "Глубина, автосохранение": "Las profundidades, autoguardado",
+ "«Глубина» — одна база на много часов. Тридцать горизонтов вниз, залы где захотите, свои люди, наука и чей-то стук снизу. Наверху тем временем скучный дорожный бизнес.": "«Las profundidades» es una sola base para muchas horas. Treinta niveles hacia abajo, salas donde quieras, tu propia gente, ciencia y alguien que golpea desde abajo. Arriba, mientras tanto, un aburrido negocio de carretera.",
+ "Глубина: новая база": "Las profundidades: nueva base",
+ "Кампания: 12 коротких заданий": "Campaña: 12 misiones cortas",
+ "Начать новую базу?": "¿Empezar una base nueva?",
+ "Прежняя база останется в автосохранении, пока новая не проживёт день. Чтобы не потерять её, сохраните в слот.": "La base anterior queda en el autoguardado hasta que la nueva viva un día. Para conservarla, guárdala en una ranura.",
+ "Начать новую базу": "Empezar una base nueva"
 }

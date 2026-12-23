@@ -427,5 +427,13 @@
  "Здесь нельзя: ": "Hier nicht möglich: ",
  " (у вас %d)": " (bei dir %d)",
  "Цель: ": "Ziel: ",
- "Главный зал базы": "Die Haupthalle der Basis"
+ "Главный зал базы": "Die Haupthalle der Basis",
+ "Глубина": "Die Tiefe",
+ "Глубина, автосохранение": "Die Tiefe, automatisch gespeichert",
+ "«Глубина» — одна база на много часов. Тридцать горизонтов вниз, залы где захотите, свои люди, наука и чей-то стук снизу. Наверху тем временем скучный дорожный бизнес.": "„Die Tiefe“ ist eine Basis für viele Stunden. Dreißig Ebenen hinab, Räume, wo du willst, eigene Leute, Forschung und ein Klopfen von unten. Oben läuft derweil ein langweiliges Geschäft an der Straße.",
+ "Глубина: новая база": "Die Tiefe: neue Basis",
+ "Кампания: 12 коротких заданий": "Kampagne: 12 kurze Missionen",
+ "Начать новую базу?": "Neue Basis beginnen?",
+ "Прежняя база останется в автосохранении, пока новая не проживёт день. Чтобы не потерять её, сохраните в слот.": "Die alte Basis bleibt im automatischen Speicherstand, bis die neue einen Tag überstanden hat. Um sie zu behalten, speichere sie auf einem Platz.",
+ "Начать новую базу": "Neue Basis beginnen"
 }

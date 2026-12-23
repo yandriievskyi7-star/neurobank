@@ -488,4 +488,5 @@ static func from_dict(d: Dictionary) -> Simulation:
 	s.economy.from_dict(d["economy"])
 	s.traffic.from_dict(d["traffic"])
 	s.intel.from_dict(d["intel"])
+	s.rules.loaded(s)
 	return s

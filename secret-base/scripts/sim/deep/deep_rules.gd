@@ -49,6 +49,7 @@ var made := {"mat": 0.0, "food": 0.0, "sci": 0.0, "ore": 0.0, "alloy": 0.0, "cry
 var techs: Array = []
 var notes := 0
 var quest := 0
+var since := {} # сколько было сделано к началу задания
 var flags := {}
 var pending: Array = [] # события, которые ждут ответа
 var used: Array = [] # уже случившиеся события
@@ -67,6 +68,8 @@ var watch := 0.0 # сколько накопила охрана на поиск 
 var hungry := false
 var unpaid := false
 var water := 0
+var acc := 0.0 # доля такта
+var beat := 0
 
 # Пересчитывается каждый такт, в сохранение не идёт.
 var rates := {}
@@ -75,8 +78,6 @@ var mw_use := 0.0
 var mw_make := 0.0
 var pay := 0.0
 var plant_income := 0.0
-var _acc := 0.0
-var _beat := 0
 var _teams := {} # id зала -> кто сейчас работает
 var _air := 0
 var _spots := {} # участок -> зал
@@ -356,22 +357,20 @@ func _found(sim: Simulation, gain: Dictionary, text: String) -> void:
 	for n in gain:
 		g[n] = roundf(gain[n])
 	give(sim, g)
-	sim.log_event("good", text, [_gain_args(g)])
+	sim.log_event("good", text, [g])
 
 
-## Перечень вида «+20 Материалы, +5 Наука» на языке игрока собирает gain_text, в журнал идёт число первого.
-static func _gain_args(g: Dictionary) -> String:
-	return gain_text(g)
-
-
+## Перечень «Материалы +20, Наука +5» на языке игрока. В журнал уходит сам словарь: язык могут сменить.
 static func gain_text(g: Dictionary) -> String:
 	var out: PackedStringArray = []
 	for n in g:
+		if not Simulation._num(g[n]): # журнал из испорченного файла
+			continue
 		if n == "calm":
 			out.append(Loc.t("подозрение −%d%%") % int(g[n]))
 			continue
 		var v := roundi(g[n])
-		out.append("%s %s%s" % [Loc.t(DeepData.STOCK_NAMES[n]), "+" if v > 0 else "−", Loc.num(absf(v))])
+		out.append("%s %s%s" % [Loc.t(DeepData.STOCK_NAMES.get(n, str(n))), "+" if v > 0 else "−", Loc.num(absf(v))])
 	return ", ".join(out)
 
 
@@ -699,7 +698,42 @@ func assign(sim: Simulation, m: Dictionary, room: int) -> bool:
 	return true
 
 
-## Расставить свободных: кто где сильнее.
+## Насколько залу сейчас нужны руки: чего не хватает базе, то и важнее.
+func _worth(sim: Simulation, r: Dictionary) -> float:
+	var kind: String = r["kind"]
+	var out: Dictionary = DeepData.ROOMS[kind]["out"] if DeepData.ROOMS[kind].has("out") else {}
+	for n: String in DeepData.ROOMS[kind].get("use", {}):
+		if stock.has(n) and stock[n] <= 5.0 and rates[n] <= 0.0:
+			return 0.15 # нет сырья
+	var v := 1.0
+	match kind:
+		"kitchen", "farm":
+			v = 2.6 if rates["food"] < 3.0 else 1.0 if rates["food"] < 0.25 * staff.size() else 0.3
+		"plant":
+			v = 2.0 if sim.economy.net_income(sim) < 30.0 + 4.0 * staff.size() else 1.2
+		"reactor":
+			v = 3.0 if mw_make < mw_use * 1.1 else 0.4
+		"medbay":
+			v = 0.5
+		"workshop":
+			v = 1.6 if rates["mat"] < 10.0 + 10.0 * chapter() else 1.0
+	for n: String in out:
+		if n in ["mat", "ore", "alloy", "crys"] and stock[n] >= cap() * 0.9:
+			v *= 0.3
+	# В пустом зале один человек меняет больше, чем третий в полном.
+	return v * (1.3 if assigned(r["id"]).is_empty() else 1.0)
+
+
+## Снять всех с мест и расставить заново под то, чего базе не хватает.
+func reshuffle(sim: Simulation) -> void:
+	for m in staff:
+		if can_go(m):
+			m["room"] = 0
+	refresh(sim)
+	autofill(sim)
+
+
+## Расставить свободных: кто где сильнее и где нужнее.
 func autofill(sim: Simulation) -> int:
 	var n := 0
 	while true:
@@ -709,7 +743,7 @@ func autofill(sim: Simulation) -> int:
 		var places: Array = []
 		for r in rooms:
 			if assigned(r["id"]).size() < slots(r):
-				places.append([r["id"], DeepData.ROOMS[r["kind"]]["crew"], 1.6 if r["kind"] in ["kitchen", "farm", "reactor"] and assigned(r["id"]).is_empty() else 1.0])
+				places.append([r["id"], DeepData.ROOMS[r["kind"]]["crew"], _worth(sim, r)])
 		if assigned(-1).size() < dig_slots():
 			places.append([-1, "dig", 0.8])
 		for m in staff:
@@ -807,16 +841,16 @@ func step(sim: Simulation, dt: float) -> void:
 	lock = maxf(0.0, lock - dt)
 	_step_dig(sim, dt)
 	_step_sites(sim, dt)
-	_acc += dt
-	if _acc >= TICK:
-		_acc -= TICK
+	acc += dt
+	if acc >= TICK:
+		acc -= TICK
 		refresh(sim)
 		_produce(sim, TICK)
 		_live(sim, TICK)
 		_clocks(sim, TICK)
 		_step_plan(sim)
-		_beat += 1
-		if _beat % 2 == 0:
+		beat += 1
+		if beat % 2 == 0:
 			_check_quest(sim)
 
 
@@ -912,7 +946,7 @@ func _produce(sim: Simulation, dt: float) -> void:
 			stock[n] = maxf(0.0, stock[n] + add)
 	made["money"] += rates["money"] * day
 	sim.economy.pile = maxf(0.0, sim.economy.pile + rates["rock"] * day)
-	sim.intel.suspicion = maxf(0.0, sim.intel.suspicion - rates["calm"] * day)
+	sim.intel.suspicion = maxf(0.0, sim.intel.suspicion - calm() * day)
 	hungry = stock["food"] <= 0.0 and rates["food"] < 0.0
 	unpaid = sim.economy.money <= 0.0 and sim.economy.net_income(sim) < 0.0
 	sim.economy.money = maxf(0.0, sim.economy.money)
@@ -1060,7 +1094,7 @@ func choose(sim: Simulation, id: String, n: int) -> Dictionary:
 		m["mood"] = clampf(m["mood"] + float(o.get("mood", 0)), 0.0, 100.0)
 	if o.has("hire"):
 		var h: Dictionary = o["hire"]
-		var p := person(sim.rng, int(h.get("lvl", 1 + chapter())), Loc.t(h.get("n", "")) if h.has("n") else "")
+		var p := person(sim.rng, int(h.get("lvl", 1 + chapter())), h.get("n", ""))
 		if h.has("main"):
 			p["main"] = h["main"]
 			p["sk"][h["main"]] = 6 + int(h["lvl"])
@@ -1164,7 +1198,7 @@ func _return(sim: Simulation, a: Dictionary) -> void:
 		trips_done += 1
 		var g := trip_gain(a)
 		give(sim, g)
-		sim.log_event("good", "Вылазка удалась. %s", [gain_text(g)])
+		sim.log_event("good", "Вылазка удалась. %s", [g])
 	else:
 		sim.intel.bump(sim, "traffic", 5.0, "Вылазка сорвалась, группу видели")
 		if not team.is_empty() and sim.rng.randf() < 0.6:
@@ -1265,6 +1299,12 @@ func goal_parts(sim: Simulation, q: Dictionary) -> Array:
 			"techs": out.append([Loc.t("Провести исследований"), techs.size(), g[key]])
 			"trips": out.append([Loc.t("Удачных вылазок"), trips_done, g[key]])
 			"notes": out.append([Loc.t("Найти записей"), notes, g[key]])
+			"go": out.append([Loc.t("Удачных вылазок с начала задания"), trips_done - int(since.get("trips", 0)), g[key]])
+			"up": out.append([Loc.t("Залов уровня %d и выше") % g["lvl"], rooms.filter(func(r: Dictionary) -> bool: return r["lvl"] >= g["lvl"]).size(), g[key]])
+			"mood": out.append([Loc.t("Настроение на базе, %"), roundi(mood_target()), g[key]])
+			"make":
+				for n in g[key]:
+					out.append([Loc.t("Получить: %s") % Loc.low(Loc.t(DeepData.STOCK_NAMES[n])), int(made[n] - since.get(n, 0.0)), g[key][n]])
 			"choice": out.append([Loc.t("Ответить"), 1 if flags.has("did_" + g[key]) else 0, 1])
 			"made":
 				for n in g[key]:
@@ -1285,6 +1325,8 @@ func _check_quest(sim: Simulation) -> void:
 	give(sim, q["gain"])
 	sim.log_event("good", "Задание выполнено: %s", [q["title"]])
 	quest += 1
+	since = made.duplicate()
+	since["trips"] = trips_done
 	if quest < DeepStory.QUESTS.size():
 		told.emit(quest)
 		if chapter() != was:
@@ -1360,6 +1402,11 @@ func measure(sim: Simulation, ev: Dictionary) -> void:
 
 func gap() -> float:
 	return 1.0 + k("gap")
+
+
+## Один радиоузел прячет хорошо, пятый уже почти ничего не добавляет: совсем забыть о проверках нельзя.
+func calm() -> float:
+	return minf(rates["calm"], 2.5) + 0.3 * maxf(0.0, rates["calm"] - 2.5)
 
 
 ## Насколько внимательно смотрят на гору: в начале прощают почти всё.
@@ -1446,9 +1493,9 @@ func stat(_sim: Simulation, key: String) -> float:
 
 # --- Сохранение ---
 
-const NUMS := ["number", "notes", "quest", "trips_done", "raids", "next_id", "next_event", "next_people", "next_trip", "next_order", "cheer", "lock", "watch", "water"]
+const NUMS := ["number", "notes", "quest", "trips_done", "raids", "next_id", "next_event", "next_people", "next_trip", "next_order", "cheer", "lock", "watch", "water", "acc", "beat"]
 const LISTS := ["dug", "known", "find", "faces", "plan", "rooms", "staff", "applicants", "trips", "away", "orders", "techs", "pending", "used"]
-const DICTS := ["stock", "made", "flags"]
+const DICTS := ["stock", "made", "flags", "since"]
 
 
 func to_dict() -> Dictionary:
@@ -1458,6 +1505,11 @@ func to_dict() -> Dictionary:
 	for n in LISTS + DICTS:
 		d[n] = get(n).duplicate(true)
 	return d
+
+
+## После загрузки выпуск и зарплаты нужны сразу, до первого такта.
+func loaded(sim: Simulation) -> void:
+	refresh(sim)
 
 
 func validate(d: Dictionary) -> String:
@@ -1541,6 +1593,7 @@ func from_dict(d: Dictionary) -> void:
 		made[n] = float(d["made"][n])
 	made["money"] = float(d["made"]["money"])
 	flags = _whole(d["flags"])
+	since = d["since"].duplicate()
 	ending = d["ending"]
 	_map_rooms()
 	_recount()

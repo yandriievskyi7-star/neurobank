@@ -427,5 +427,13 @@
  "Здесь нельзя: ": "Non disponibile qui: ",
  " (у вас %d)": " (hai %d)",
  "Цель: ": "Obiettivo: ",
- "Главный зал базы": "La sala principale della base"
+ "Главный зал базы": "La sala principale della base",
+ "Глубина": "Il Profondo",
+ "Глубина, автосохранение": "Il Profondo, salvataggio automatico",
+ "«Глубина» — одна база на много часов. Тридцать горизонтов вниз, залы где захотите, свои люди, наука и чей-то стук снизу. Наверху тем временем скучный дорожный бизнес.": "«Il Profondo» è una sola base per molte ore. Trenta livelli verso il basso, sale dove vuoi, la tua gente, la scienza e qualcuno che bussa dal fondo. In superficie, intanto, una noiosa attività sulla strada.",
+ "Глубина: новая база": "Il Profondo: nuova base",
+ "Кампания: 12 коротких заданий": "Campagna: 12 missioni brevi",
+ "Начать новую базу?": "Iniziare una nuova base?",
+ "Прежняя база останется в автосохранении, пока новая не проживёт день. Чтобы не потерять её, сохраните в слот.": "La vecchia base resta nel salvataggio automatico finché la nuova non supera un giorno. Per non perderla, salvala in uno slot.",
+ "Начать новую базу": "Inizia una nuova base"
 }

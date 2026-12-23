@@ -427,5 +427,13 @@
  "Здесь нельзя: ": "Not available here: ",
  " (у вас %d)": " (you have %d)",
  "Цель: ": "Goal: ",
- "Главный зал базы": "The main hall of the base"
+ "Главный зал базы": "The main hall of the base",
+ "Глубина": "The Deep",
+ "Глубина, автосохранение": "The Deep, autosave",
+ "«Глубина» — одна база на много часов. Тридцать горизонтов вниз, залы где захотите, свои люди, наука и чей-то стук снизу. Наверху тем временем скучный дорожный бизнес.": "“The Deep” is one base for many hours. Thirty levels down, rooms wherever you want them, people of your own, science and somebody knocking from below. Up top, meanwhile, a dull roadside business.",
+ "Глубина: новая база": "The Deep: new base",
+ "Кампания: 12 коротких заданий": "Campaign: 12 short missions",
+ "Начать новую базу?": "Start a new base?",
+ "Прежняя база останется в автосохранении, пока новая не проживёт день. Чтобы не потерять её, сохраните в слот.": "The old base stays in the autosave until the new one lives through a day. To keep it, save it to a slot.",
+ "Начать новую базу": "Start a new base"
 }

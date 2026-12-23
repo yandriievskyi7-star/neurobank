@@ -123,6 +123,11 @@ func validate(d: Dictionary) -> String:
 	return ""
 
 
+## Партия загружена целиком.
+func loaded(_sim: Simulation) -> void:
+	pass
+
+
 func from_dict(d: Dictionary) -> void:
 	for f in fields():
 		var was: Variant = get(f)

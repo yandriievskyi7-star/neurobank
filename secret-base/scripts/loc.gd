@@ -1,6 +1,7 @@
 class_name Loc
 extends RefCounted
-## Языки. Исходные строки русские и служат ключами; переводы лежат в assets/lang/<код>.json, полный список ключей в en.json.
+## Языки. Тексты «Глубины» лежат отдельно, в assets/lang/deep: чего там нет на языке игрока, то показывается по-английски.
+## Исходные строки русские и служат ключами; переводы лежат в assets/lang/<код>.json, полный список ключей в en.json.
 ## Готовые надписи Godot переводит сам, составные проходят через Loc.t().
 
 const LANGS := {
@@ -42,7 +43,9 @@ static func closest(system: String) -> String:
 
 
 static func _register() -> void:
-	EN = (load("res://assets/lang/en.json") as JSON).data
+	EN = (load("res://assets/lang/en.json") as JSON).data.duplicate()
+	var deep := _deep("en")
+	EN.merge(deep)
 	for code: String in LANGS:
 		var table := {}
 		if code == "ru":
@@ -51,7 +54,9 @@ static func _register() -> void:
 		elif code == "en":
 			table = EN
 		else:
-			table = (load("res://assets/lang/%s.json" % code) as JSON).data
+			table = (load("res://assets/lang/%s.json" % code) as JSON).data.duplicate()
+			table.merge(_deep(code))
+			table.merge(deep)
 		_tables[code] = table
 		# Русский тоже регистрируем: без него Godot подставляет английский как запасной.
 		var tr_x := Translation.new()
@@ -61,6 +66,11 @@ static func _register() -> void:
 		for i in range(1, 12):
 			tr_x.add_message("−%d м" % (i * 10), table["−%d м"] % (i * 10))
 		TranslationServer.add_translation(tr_x)
+
+
+static func _deep(code: String) -> Dictionary:
+	var file := "res://assets/lang/deep/%s.json" % code
+	return (load(file) as JSON).data if ResourceLoader.exists(file) else {}
 
 
 ## Иероглифы берём из урезанных Noto: первым идёт шрифт текущего языка, у одних и тех же знаков разные начертания.
@@ -129,6 +139,10 @@ static func t(s: String) -> String:
 	var cut := s.find(": ")
 	if cut > 0 and table.has(s.left(cut) + ": %s"):
 		return table[s.left(cut) + ": %s"] % t(s.substr(cut + 2))
+	# «Саша Гром»: имя и фамилия переводятся порознь.
+	var gap := s.find(" ")
+	if gap > 0 and table.has(s.left(gap)) and table.has(s.substr(gap + 1)):
+		return "%s %s" % [table[s.left(gap)], table[s.substr(gap + 1)]]
 	return s
 
 
@@ -137,7 +151,7 @@ static func entry(e: Dictionary) -> String:
 	var args: Array = e.get("args", [])
 	if args.is_empty():
 		return t(e["text"])
-	return t(e["text"]) % args.map(func(a: Variant) -> Variant: return t(a) if a is String else a)
+	return t(e["text"]) % args.map(func(a: Variant) -> Variant: return t(a) if a is String else DeepRules.gain_text(a) if a is Dictionary else a)
 
 
 ## Сжимает надпись на сцене, если перевод шире отведённого места.

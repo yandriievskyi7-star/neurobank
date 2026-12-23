@@ -75,6 +75,8 @@ func _run() -> void:
 	check(main.hud.screens.kind == "pause", "меню паузы")
 	await _press(main, "Продолжить")
 	check(not main.hud.screens.visible, "возврат в игру")
+	await _deep(main)
+	main.start_with(Simulation.new(3))
 	Loc.setup("en")
 	await _wait(10)
 	await _press(main, "Cover")
@@ -97,6 +99,67 @@ func _run() -> void:
 	main.queue_free()
 	await _wait(1)
 	quit(1 if failed else 0)
+
+
+## Первые минуты «Глубины» настоящей мышью: копать, строить, нанять, поставить на место.
+func _deep(main: Node) -> void:
+	main.no_saves = true
+	main.hud.screens.show_start()
+	await _wait(2)
+	await _press(main, "Глубина")
+	if main.hud.screens.kind == "confirm":
+		await _press(main, "Начать новую базу")
+	check(main.sim.rules is DeepRules and main.hud.screens.visible, "«Глубина» началась со вступления")
+	await _press(main, "Дальше")
+	var r: DeepRules = main.sim.rules
+	await _press(main, "Понятно")
+	main.sim.economy.money = 9000.0
+	main.world.rig.set_mode("cut", true)
+	await _wait(3)
+	await _click_cell(main, Vector2i(0, 2))
+	check(main.hud.deep.cell.at == Vector2i(0, 2), "щелчок выбирает породу: %s" % main.hud.deep.cell.at)
+	await _press(main, "Копать")
+	check(not r.face_at(0, 2).is_empty(), "кнопка «Копать» отправляет бригаду")
+	await _click_cell(main, Vector2i(0, 1), true)
+	check(r.plan.size() == 1, "Shift и щелчок ставят участок в очередь")
+	main.sim.advance(80.0)
+	await _click_cell(main, Vector2i(0, 1))
+	await _wait(12)
+	for card: Node in main.hud.deep.cell.find_children("*", "Button", true, false):
+		if not (card as Button).disabled and (card as Button).text.contains("тыс."):
+			await _press(main, (card as Button).text)
+			break
+	check(r.rooms.size() == 1 and r.rooms[0]["kind"] == "quarters", "зал строится из списка участка")
+	main.sim.advance(40.0)
+	await _press(main, r_people(main))
+	check(main.hud.deep.window.visible, "окно «Люди» открывается")
+	await _wait(12)
+	await _press(main, "Нанять: %d тыс. $" % int(r.hire_cost(r.applicants[0])))
+	check(r.staff.size() == 1, "нанят первый человек")
+	var esc := InputEventKey.new()
+	esc.keycode = KEY_ESCAPE
+	esc.pressed = true
+	root.push_input(esc)
+	await _wait(2)
+	check(not main.hud.deep.window.visible and not main.hud.screens.visible, "Esc закрывает окно, а не игру")
+
+
+func r_people(main: Node) -> String:
+	return main.hud.deep.bar._btn["people"].text
+
+
+func _click_cell(main: Node, at: Vector2i, shift := false) -> void:
+	var c := DeepMap.rect(at.x, at.y).get_center()
+	var p: Vector2 = main.world.rig.camera.unproject_position(Vector3(c.x, c.y, 0.0))
+	for down in [true, false]:
+		var e := InputEventMouseButton.new()
+		e.button_index = MOUSE_BUTTON_LEFT
+		e.pressed = down
+		e.shift_pressed = shift
+		e.position = p
+		e.global_position = p
+		root.push_input(e)
+		await _wait(2)
 
 
 func _wait(n: int) -> void:
