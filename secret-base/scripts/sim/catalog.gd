@@ -23,7 +23,24 @@ const ORDER: Array[String] = [
 	"sto", "crusher", "tunnel",
 ]
 
+## Постройки отдельных биомов: в свободной игре их нет.
 const ITEMS := {
+	"sawmill": {
+		"name": "Лесопилка", "group": "legal", "requires": [], "hidden": false,
+		"desc": "Продаёт лес, который прячет базу. Рубку можно остановить внизу экрана.",
+		"levels": [
+			{"cost": 60, "time": 20, "rock": 0, "trucks": 0, "power": 1, "upkeep": 1, "income": 6, "effect": "+6 тыс./мин, рубит 4% полога в день по 6 тыс. за процент"},
+			{"cost": 90, "time": 26, "rock": 0, "trucks": 0, "power": 1, "upkeep": 1, "income": 8, "effect": "Ещё +8 тыс./мин, рубит 7% в день, вырубка кажется законнее"},
+		],
+	},
+	"nursery": {
+		"name": "Лесной питомник", "group": "cover", "requires": [], "hidden": false,
+		"desc": "Высаживает взрослые деревья там, где их срубила стройка.",
+		"levels": [
+			{"cost": 45, "time": 18, "rock": 0, "trucks": 0, "power": 0, "upkeep": 1, "effect": "Полог растёт ещё на 4% в день"},
+			{"cost": 70, "time": 24, "rock": 0, "trucks": 0, "power": 0, "upkeep": 1, "effect": "Полог растёт ещё на 4% в день быстрее"},
+		],
+	},
 	"hangar": {
 		"name": "Ангар", "group": "base", "requires": ["warehouse"], "hidden": true,
 		"desc": "Главный зал на отметке −30 м: техника, краны, ворота.",

@@ -1,0 +1,96 @@
+{
+	"biome": "forest",
+	"name": "Листопад",
+	"brief": "С пятого по девятый день листва опадёт, и гора останется голой. Шумное копайте раньше, а питомник сажайте заранее.",
+	"seed": 163,
+	"shape": {
+		"body": 24,
+		"peak2": [
+			-26,
+			-14,
+			8
+		],
+		"birch": 0.75
+	},
+	"rules": "forest",
+	"params": {
+		"fall": [
+			4,
+			8,
+			35,
+			14
+		]
+	},
+	"evidence": [
+		"clearing",
+		"spoil",
+		"traffic",
+		"heat",
+		"jam",
+		"entrance",
+		"tracks",
+		"grid"
+	],
+	"need": {
+		"warehouse": 1,
+		"barracks": 1,
+		"canteen": 1,
+		"medbay": 1,
+		"generator": 1,
+		"garage": 1
+	},
+	"pool": [
+		"satellite",
+		"drone"
+	],
+	"final": [
+		"satellite",
+		"satellite",
+		"drone"
+	],
+	"ev_k": {
+		"clearing": 1.6
+	},
+	"bal": {
+		"road_cap": 0.85,
+		"start_money": 240
+	},
+	"stars": [
+		[
+			{
+				"stat": "peak",
+				"max": 50
+			}
+		],
+		[
+			{
+				"stat": "canopy",
+				"min": 55
+			}
+		]
+	],
+	"hints": [
+		{
+			"until": {
+				"started": "nursery"
+			},
+			"text": "До листопада четыре дня. Хвойный питомник замедлит его и вернёт полог потом."
+		}
+	],
+	"items": [
+		"warehouse",
+		"barracks",
+		"canteen",
+		"medbay",
+		"generator",
+		"camo",
+		"garage",
+		"exchanger",
+		"snowplow",
+		"logistics",
+		"sto",
+		"crusher",
+		"nursery"
+	],
+	"profile": "normal"
+}

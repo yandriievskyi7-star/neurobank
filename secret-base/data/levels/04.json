@@ -1,0 +1,117 @@
+{
+	"biome": "mountain",
+	"profile": "easy",
+	"name": "Тёплая гора",
+	"brief": "Старый цех в горе съел всю бесплатную сеть. Генератор снимет скачки, но греет вентиляцию: глушите его за 10 секунд до пролёта.",
+	"seed": 78,
+	"shape": {
+		"body": 36,
+		"peak2": [
+			34,
+			-10,
+			12
+		],
+		"notch": [
+			2,
+			6
+		]
+	},
+	"snow": false,
+	"actions": [
+		"quiet",
+		"dummy",
+		"tarp",
+		"lawyer"
+	],
+	"evidence": [
+		"spoil",
+		"traffic",
+		"heat",
+		"jam",
+		"entrance",
+		"grid"
+	],
+	"start_levels": {
+		"warehouse": 1,
+		"hangar": 1
+	},
+	"need": {
+		"generator": 2,
+		"command": 1
+	},
+	"max_levels": {
+		"exchanger": 1
+	},
+	"pool": [
+		"satellite",
+		"drone"
+	],
+	"final": [
+		"satellite",
+		"drone",
+		"satellite"
+	],
+	"ev_k": {
+		"heat": 3.5,
+		"grid": 2.0
+	},
+	"bal": {
+		"grid_free": 0,
+		"heat_rate": 0.09,
+		"road_cap": 0.8,
+		"start_money": 200
+	},
+	"stars": [
+		[
+			{
+				"stat": "seen.heat",
+				"max": 35
+			}
+		],
+		[
+			{
+				"stat": "seen.heat",
+				"max": 35
+			},
+			{
+				"stat": "peak",
+				"max": 35
+			}
+		]
+	],
+	"hints": [
+		{
+			"until": {
+				"started": "sto"
+			},
+			"text": "Сети не хватает уже сейчас: каждая новая постройка делает скачки заметнее. Без денег не будет и генератора."
+		},
+		{
+			"until": {
+				"started": "generator"
+			},
+			"text": "Свой генератор снимет нагрузку с сети. Готовьтесь: из вентиляции пойдёт тепло."
+		},
+		{
+			"until": {
+				"started": "exchanger"
+			},
+			"text": "Вентиляция остывает не сразу. Включайте тишину секунд за десять до пролёта."
+		}
+	],
+	"items": [
+		"hangar",
+		"warehouse",
+		"barracks",
+		"canteen",
+		"generator",
+		"command",
+		"camo",
+		"garage",
+		"exchanger",
+		"logistics",
+		"sto",
+		"crusher",
+		"tunnel"
+	]
+}

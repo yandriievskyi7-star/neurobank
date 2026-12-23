@@ -10,6 +10,7 @@ const BASE := {
 	"first": 110.0, "gap_min": 75.0, "gap_max": 105.0, "gap": 1.0, "warn": 20.0, "warn_cmd": 10.0,
 	"truck_tol": 2.0, "truck_back": 0.45, "truck_forget": 0.5,
 	"law_cost": 40.0, "law_growth": 1.4, "road_cap": 0.65, "final_n": 4,
+	"heat_rate": 0.22, # как быстро вентиляция греется и остывает
 }
 const PROFILES := {
 	"easy": {

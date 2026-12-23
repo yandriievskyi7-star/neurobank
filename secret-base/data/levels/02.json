@@ -1,0 +1,97 @@
+{
+	"biome": "mountain",
+	"profile": "easy",
+	"name": "Куда девать гору",
+	"brief": "Ангар даст 130 тонн породы, дробилка с ними не справится. Официальный тоннель оправдывает отвал с первого дня стройки.",
+	"seed": 47,
+	"shape": {
+		"body": 33,
+		"peak2": [
+			-22,
+			-16,
+			14
+		],
+		"notch": [
+			16,
+			4
+		]
+	},
+	"snow": false,
+	"actions": [
+		"quiet",
+		"dummy",
+		"lawyer"
+	],
+	"evidence": [
+		"spoil",
+		"traffic",
+		"jam",
+		"entrance"
+	],
+	"need": {
+		"warehouse": 1,
+		"hangar": 1
+	},
+	"max_levels": {
+		"crusher": 1,
+		"logistics": 1,
+		"hangar": 1
+	},
+	"pool": [
+		"satellite",
+		"drone"
+	],
+	"final": [
+		"satellite",
+		"drone"
+	],
+	"ev_k": {
+		"spoil": 2.1
+	},
+	"bal": {
+		"road_cap": 0.8,
+		"start_money": 290
+	},
+	"stars": [
+		[
+			{
+				"stat": "pile",
+				"max": 135
+			}
+		],
+		[
+			{
+				"stat": "pile",
+				"max": 135
+			},
+			{
+				"stat": "peak",
+				"max": 12
+			}
+		]
+	],
+	"hints": [
+		{
+			"until": {
+				"started": "tunnel"
+			},
+			"text": "Пока строится тоннель, никто не спросит, откуда порода: допуск отвала сразу больше на 40 т."
+		},
+		{
+			"until": {
+				"started": "hangar"
+			},
+			"text": "Не спешите с ангаром: дождитесь, пока дробилка разберёт отвал от тоннеля."
+		}
+	],
+	"items": [
+		"hangar",
+		"warehouse",
+		"barracks",
+		"camo",
+		"logistics",
+		"sto",
+		"crusher",
+		"tunnel"
+	]
+}

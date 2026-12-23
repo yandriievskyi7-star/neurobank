@@ -11,18 +11,21 @@ const INFO := {
 	"tracks": {"name": "Следы на снегу", "why": "Колея ведёт прямо в скалу.", "fix": "Снегоуборочная техника, режим тишины."},
 	"grid": {"name": "Скачки в сети", "why": "Пустая гора потребляет как завод.", "fix": "Генераторная."},
 	"lift": {"name": "Подъёмник при проверке", "why": "Инспектор увидел, как фура уходит под пол.", "fix": "Режим тишины на время проверки, ложный пол."},
+	"clearing": {"name": "Вырубка", "why": "Посреди леса растёт проплешина, а лесхоз о ней не знает.", "fix": "Остановить рубку, питомник, меньше строек наверху."},
+	"fire": {"name": "Лесной пожар", "why": "На пожар съехались все, кто умеет фотографировать.", "fix": "Просека, холодная вентиляция."},
 	"accident": {"name": "Скорая у скалы", "why": "Пострадавшего рабочего вывозили на виду у всех.", "fix": "Медблок."},
 	"landing": {"name": "Борт на трассе", "why": "Посадку на шоссе засняли.", "fix": "Принимать борт только без проверок."},
 }
 const EVIDENCE: Array[String] = ["spoil", "traffic", "heat", "jam", "entrance", "tracks", "grid"]
 
 ## Фоновый прирост подозрения при улике 100%, %/мин.
-const PASSIVE := {"spoil": 9.0, "traffic": 8.0, "heat": 6.0, "jam": 3.0, "entrance": 2.1, "tracks": 5.0, "grid": 4.0}
+const PASSIVE := {"spoil": 9.0, "traffic": 8.0, "heat": 6.0, "jam": 3.0, "entrance": 2.1, "tracks": 5.0, "grid": 4.0, "clearing": 5.0}
 
 const EVENTS := {
-	"satellite": {"name": "Спутниковая съёмка", "begin": "Спутниковая съёмка началась", "dur": 14.0, "clean": "Снимки чистые", "weights": {"spoil": 17.0, "heat": 14.0, "entrance": 4.9, "tracks": 9.0}},
-	"drone": {"name": "Облёт дроном", "begin": "Облёт дроном начался", "dur": 18.0, "clean": "Дрон ничего не нашёл", "weights": {"heat": 11.0, "entrance": 7.0, "tracks": 8.0, "spoil": 6.0}},
+	"satellite": {"name": "Спутниковая съёмка", "begin": "Спутниковая съёмка началась", "dur": 14.0, "clean": "Снимки чистые", "weights": {"spoil": 17.0, "heat": 14.0, "entrance": 4.9, "tracks": 9.0, "clearing": 16.0}},
+	"drone": {"name": "Облёт дроном", "begin": "Облёт дроном начался", "dur": 18.0, "clean": "Дрон ничего не нашёл", "weights": {"heat": 11.0, "entrance": 7.0, "tracks": 8.0, "spoil": 6.0, "clearing": 8.0}},
 	"inspection": {"name": "Проверка гаража", "begin": "Проверка гаража началась", "dur": 18.0, "clean": "Инспектор уехал ни с чем", "weights": {"traffic": 18.0, "jam": 8.0, "grid": 6.0, "lift": 16.0}},
+	"ranger": {"name": "Обход лесника", "begin": "Обход лесника начался", "dur": 20.0, "clean": "Лесник доволен", "weights": {"clearing": 22.0, "spoil": 8.0, "tracks": 6.0, "entrance": 6.0}},
 }
 const DECAY := 3.0 # естественный спад, %/мин
 const FINAL_WARN := 9.0
@@ -32,6 +35,7 @@ const CLEAN_BONUS := 6.0
 
 var suspicion := 5.0
 var evidence := {"spoil": 0.0, "traffic": 0.0, "heat": 0.0, "jam": 0.0, "entrance": 1.0, "tracks": 0.0, "grid": 0.0}
+var keys: Array[String] = EVIDENCE.duplicate() # улики этого уровня
 var by_cause := {} # накопленный вклад причин для разбора
 var heat := 0.0
 var event := {} # {type, phase: warn/active, t, dur, acc}
@@ -55,8 +59,8 @@ func step(sim: Simulation, dt: float) -> void:
 	tarp = maxf(0.0, tarp - dt)
 	_measure(sim, dt)
 	var before := suspicion
-	for k in EVIDENCE:
-		_add(k, evidence[k] * PASSIVE[k] * sim.bal["passive"] * dt / Catalog.DAY)
+	for k in keys:
+		_add(k, evidence[k] * PASSIVE[k] * sim.bal["passive"] * dt / Catalog.DAY * float(sim.level["ev_k"].get(k, 1.0)))
 	suspicion = maxf(0.0, suspicion - DECAY * dt / Catalog.DAY)
 	_step_event(sim, dt)
 	trend = lerpf(trend, (suspicion - before) / dt * Catalog.DAY, minf(1.0, dt * 0.8))
@@ -67,13 +71,19 @@ func _measure(sim: Simulation, dt: float) -> void:
 	var spoil := clampf((eco.pile - eco.pile_tolerance(sim)) / 90.0, 0.0, 1.0)
 	evidence["spoil"] = spoil * (0.3 if tarp > 0.0 else 1.0)
 	evidence["traffic"] = clampf((sim.traffic.imbalance() - sim.traffic.tolerance(sim)) / 10.0, 0.0, 1.0)
-	heat = lerpf(heat, _heat_target(sim), minf(1.0, dt * 0.22))
+	heat = lerpf(heat, _heat_target(sim), minf(1.0, dt * sim.bal["heat_rate"]))
 	evidence["heat"] = clampf((heat - 10.0) / 45.0, 0.0, 1.0)
 	evidence["jam"] = clampf((sim.traffic.load_factor - 0.85) / 0.5, 0.0, 1.0)
 	evidence["entrance"] = [1.0, 0.35, 0.05][sim.level_of("camo")]
 	var act := clampf(sim.traffic.activity / 2.0, 0.0, 1.0)
 	evidence["tracks"] = sim.snow * act * [1.0, 0.3, 0.05][sim.level_of("snowplow")]
 	evidence["grid"] = clampf((sim.power_demand() - sim.power_capacity()) / 12.0, 0.0, 1.0)
+	sim.rules.measure(sim, evidence)
+
+
+## Что проверяющий видит из улики прямо сейчас.
+func seen(sim: Simulation, type: String, k: String) -> float:
+	return sim.rules.seen(sim, type, k, _lift_visible(sim) if k == "lift" else float(evidence.get(k, 0.0)))
 
 
 func _heat_target(sim: Simulation) -> float:
@@ -114,7 +124,9 @@ func _step_event(sim: Simulation, dt: float) -> void:
 	if event["phase"] == "active":
 		var w: Dictionary = EVENTS[event["type"]]["weights"]
 		for k in w:
-			var v: float = _lift_visible(sim) if k == "lift" else evidence[k]
+			var v := seen(sim, event["type"], k)
+			if v > 0.0:
+				sim.stats["seen"][k] = clampf(v, float(sim.stats["seen"].get(k, 0.0)), 1.0)
 			event["acc"][k] = float(event["acc"].get(k, 0.0)) + v * dt / float(event["dur"])
 	if event["t"] <= 0.0:
 		if event["phase"] == "warn":
@@ -135,10 +147,12 @@ func _lift_visible(sim: Simulation) -> float:
 
 
 func _pick(sim: Simulation) -> String:
-	var kinds: Array[String] = ["satellite", "drone"]
-	if sim.level_of("garage") > 0 or sim.level_of("sto") > 0:
-		kinds.append("inspection")
-	kinds.erase(last_type)
+	var kinds: Array = sim.level["pool"].duplicate()
+	# Проверять гараж есть смысл, когда есть что проверять.
+	if kinds.size() > 1 and sim.level_of("garage") == 0 and sim.level_of("sto") == 0:
+		kinds.erase("inspection")
+	if kinds.size() > 1:
+		kinds.erase(last_type)
 	return kinds[sim.rng.randi() % kinds.size()]
 
 
@@ -157,7 +171,7 @@ func _resolve(sim: Simulation) -> void:
 	var worst := ""
 	var worst_v := 0.0
 	for k in w:
-		var v: float = float(event["acc"].get(k, 0.0)) * w[k] * hard * sim.bal["weight"]
+		var v: float = float(event["acc"].get(k, 0.0)) * w[k] * hard * sim.bal["weight"] * float(sim.level["ev_k"].get(k, 1.0))
 		_add(k, v)
 		total += v
 		if v > worst_v:
@@ -169,6 +183,7 @@ func _resolve(sim: Simulation) -> void:
 	else:
 		sim.log_event("bad", "%s: главная улика — %s (+%d%%)", [EVENTS[type]["name"], INFO[worst]["name"].to_lower(), roundi(total)])
 	event = {}
+	sim.stats["checks"] += 1
 	var day := sim.time / Catalog.DAY
 	next_event = (sim.rng.randf_range(sim.bal["gap_min"], sim.bal["gap_max"]) - minf(10.0, day * 0.4)) * sim.bal["gap"]
 	sim.intel_changed.emit()
@@ -176,8 +191,10 @@ func _resolve(sim: Simulation) -> void:
 
 func begin_final(sim: Simulation) -> void:
 	final_audit = true
-	final_queue = ["satellite", "inspection", "drone", "satellite", "inspection"].slice(0, int(sim.bal["final_n"]))
-	sim.log_event("warn", "Готовность 100%. Началась генеральная проверка: переживите четыре инспекции подряд")
+	final_queue = sim.level["final"].duplicate()
+	if final_queue.is_empty():
+		final_queue = ["satellite", "inspection", "drone", "satellite", "inspection"].slice(0, int(sim.bal["final_n"]))
+	sim.log_event("warn", "Всё готово. Началась генеральная проверка, инспекций подряд: %d", [final_queue.size()])
 	sim.intel_changed.emit()
 
 
@@ -216,7 +233,7 @@ static func validate(d: Dictionary) -> String:
 	if not d.get("evidence", {}) is Dictionary:
 		return "evidence"
 	for k in d.get("evidence", {}):
-		if not EVIDENCE.has(k) or not Simulation._num(d["evidence"][k]):
+		if not PASSIVE.has(k) or not Simulation._num(d["evidence"][k]):
 			return "evidence"
 	if not d.get("last_type") is String or not d.get("final") is bool or not d.get("final_queue") is Array:
 		return "final"
@@ -239,7 +256,8 @@ func from_dict(d: Dictionary) -> void:
 	suspicion = float(d["suspicion"])
 	by_cause = d["by_cause"]
 	for k in d.get("evidence", {}):
-		evidence[k] = float(d["evidence"][k])
+		if evidence.has(k):
+			evidence[k] = float(d["evidence"][k])
 	heat = float(d["heat"])
 	event = d["event"]
 	next_event = float(d["next_event"])

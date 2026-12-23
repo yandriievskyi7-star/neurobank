@@ -56,7 +56,7 @@ static func info(slot: String) -> Dictionary:
 	var d := read(slot)
 	if d.is_empty():
 		return {}
-	return {"time": float(d["time"]), "saved_at": str(d.get("saved_at", "")), "suspicion": float(d["intel"]["suspicion"]), "over": d["over"]}
+	return {"level": int(d["level"]), "time": float(d["time"]), "saved_at": str(d.get("saved_at", "")), "suspicion": float(d["intel"]["suspicion"]), "over": d["over"]}
 
 
 static func read(slot: String) -> Dictionary:
@@ -94,6 +94,12 @@ static func _parse(file: String) -> Dictionary:
 
 ## Перенос старых версий по одной ступени.
 static func _migrate(d: Dictionary) -> Dictionary:
+	# Версия 1: только свободная игра, итогов партии ещё не считали.
+	if int(d["version"]) < 2:
+		var sus: Variant = d["intel"].get("suspicion", 0.0) if d.get("intel") is Dictionary else 0.0
+		d["level"] = 0
+		d["rules"] = {}
+		d["stats"] = {"peak": sus, "pile": 0.0, "quiet": 0.0, "dummies": 0, "tarps": 0, "lawyers": int(d.get("lawyer_n", 0)), "checks": 0, "seen": {}}
 	# Журнал хранит ключи перевода: раньше суммы были в рублях.
 	if d.get("log") is Array:
 		for e in d["log"]:

@@ -1,0 +1,103 @@
+{
+	"biome": "mountain",
+	"profile": "easy",
+	"name": "Двойной пол",
+	"brief": "На дороге стоит пост, и инспектор приходит часто. Он считает машины: сколько въехало, столько должно и выехать.",
+	"seed": 95,
+	"shape": {
+		"body": 30,
+		"peak2": [
+			-30,
+			-12,
+			18
+		],
+		"notch": [
+			-6,
+			5
+		]
+	},
+	"snow": false,
+	"actions": [
+		"quiet",
+		"dummy",
+		"lawyer"
+	],
+	"evidence": [
+		"traffic",
+		"spoil",
+		"jam",
+		"entrance",
+		"grid"
+	],
+	"start_levels": {
+		"warehouse": 1
+	},
+	"need": {
+		"garage": 2,
+		"canteen": 1,
+		"medbay": 1
+	},
+	"max_levels": {
+		"logistics": 1
+	},
+	"pool": [
+		"inspection"
+	],
+	"final": [
+		"inspection",
+		"inspection"
+	],
+	"ev_k": {
+		"traffic": 3.0,
+		"lift": 1.6
+	},
+	"bal": {
+		"gap_min": 40,
+		"gap_max": 55,
+		"first": 70,
+		"truck_tol": 0.0,
+		"truck_back": 0.1,
+		"truck_forget": 0.0,
+		"road_cap": 0.85,
+		"start_money": 220
+	},
+	"stars": [
+		[
+			{
+				"stat": "dummies",
+				"max": 3
+			}
+		],
+		[
+			{
+				"stat": "dummies",
+				"max": 0
+			}
+		]
+	],
+	"hints": [
+		{
+			"until": {
+				"started": "garage"
+			},
+			"text": "Гараж поднимает допуск баланса и отправляет фуры обратно. До него счётчик растёт быстрее."
+		},
+		{
+			"until": {
+				"checks": 2
+			},
+			"text": "Пока инспектор смотрит, подъёмник должен стоять: включайте режим тишины."
+		}
+	],
+	"items": [
+		"warehouse",
+		"barracks",
+		"canteen",
+		"medbay",
+		"camo",
+		"garage",
+		"logistics",
+		"sto",
+		"crusher"
+	]
+}

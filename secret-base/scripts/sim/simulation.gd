@@ -12,7 +12,7 @@ signal intel_changed
 signal finished(win: bool)
 
 const STEP := 0.1
-const VERSION := 1
+const VERSION := 2 # 2: уровень кампании, правила места, итоги партии
 
 const DUMMY_COST := 12.0
 const TARP_COST := 8.0
@@ -22,7 +22,10 @@ const RUNWAY_COOLDOWN := 75.0
 const LAWYER_DROP := 8.0
 const LAWYER_COOLDOWN := 60.0
 
+var level: Dictionary # данные уровня, см. LevelDef; id 0 — свободная игра
+var rules: Rules
 var bal: Dictionary
+var stats := {"peak": 0.0, "pile": 0.0, "quiet": 0.0, "dummies": 0, "tarps": 0, "lawyers": 0, "checks": 0, "seen": {}} # для звёзд
 var rng := RandomNumberGenerator.new()
 var time := 0.0
 var levels := {}
@@ -47,16 +50,25 @@ var won := false
 var _acc := 0.0
 
 
-func _init(seed_value: int = 0, profile := "normal") -> void:
-	bal = Balance.profile(profile)
+func _init(seed_value: int = 0, profile := "", level_id := 0) -> void:
+	level = LevelDef.by_id(level_id)
+	bal = Balance.profile(profile if profile != "" else level["profile"])
+	for k: String in level["bal"]:
+		bal[k] = float(level["bal"][k])
+	rules = Rules.make(level["rules"])
+	for k in rules.evidence():
+		intel.keys.append(k)
+		intel.evidence[k] = 0.0
+	intel.suspicion = level["start_suspicion"]
 	economy.money = bal["start_money"]
 	intel.next_event = bal["first"]
 	if seed_value == 0:
 		rng.randomize()
 	else:
 		rng.seed = seed_value
-	for id in Catalog.ORDER:
-		levels[id] = 0
+	for id in level["items"]:
+		levels[id] = int(level["start_levels"].get(id, 0))
+	rules.setup(self)
 	log_event("info", "Проходка штольни закончена. Начните с легального дохода и маскировки входа")
 
 
@@ -78,19 +90,38 @@ func _tick(dt: float) -> void:
 	_step_builds(dt)
 	economy.step(self, dt)
 	traffic.step(self, dt)
+	rules.step(self, dt)
 	intel.step(self, dt)
 	if runway_time > 0.0 and not landing_seen and intel.watched():
 		landing_seen = true
 		intel.bump(self, "landing", 18.0, "Посадку на трассу засняли во время проверки")
 	_step_accident(dt)
+	stats["peak"] = maxf(stats["peak"], intel.suspicion)
+	stats["pile"] = maxf(stats["pile"], economy.pile)
+	if quiet:
+		stats["quiet"] += dt
 	if not over and intel.suspicion >= 100.0:
 		intel.suspicion = 100.0
 		finish(false)
-	elif not over and not intel.final_audit and readiness() >= 1.0:
+	elif not over and not intel.final_audit and goal():
 		intel.begin_final(self)
 
 
 func _step_weather(dt: float) -> void:
+	if level["snow"] is Dictionary:
+		# Перевал: снег лежит всегда, метель приходит по часам.
+		snow = minf(1.0, snow + dt / 14.0)
+		var was := snowing > 0.0
+		var phase := fmod(time, float(level["snow"]["on"]) + float(level["snow"]["off"]))
+		snowing = maxf(0.0, phase - float(level["snow"]["off"]))
+		if snowing > 0.0:
+			snowing = float(level["snow"]["on"]) + float(level["snow"]["off"]) - phase
+			if not was:
+				log_event("info", "Метель: колею заметает, самое время возить")
+		next_snow = 0.0 if snowing > 0.0 else float(level["snow"]["off"]) - phase
+		return
+	if not level["snow"]:
+		return
 	if snowing > 0.0:
 		snowing -= dt
 		snow = minf(1.0, snow + dt / 14.0)
@@ -184,10 +215,35 @@ func power_capacity() -> float:
 
 func readiness() -> float:
 	var n := 0
-	for id in Catalog.REQUIRED:
-		if level_of(id) > 0:
-			n += 1
-	return float(n) / Catalog.REQUIRED.size()
+	var all := 0
+	for id in level["need"]:
+		all += int(level["need"][id])
+		n += mini(level_of(id), int(level["need"][id]))
+	return float(n) / maxi(all, 1)
+
+
+## Построено всё нужное и выполнены условия места.
+func goal() -> bool:
+	return readiness() >= 1.0 and rules.conditions(self).all(func(c: Dictionary) -> bool: return c["ok"])
+
+
+## Предел уровня объекта на этом уровне кампании.
+func max_level(id: String) -> int:
+	return mini(Catalog.max_level(id), int(level["max_levels"].get(id, 9)))
+
+
+## Показатель партии для звёзд и подсказок.
+func stat(key: String) -> float:
+	if key.begins_with("seen."):
+		return float(stats["seen"].get(key.trim_prefix("seen."), 0.0)) * 100.0
+	match key:
+		"end": return intel.suspicion
+		"days": return time / Catalog.DAY
+	return float(stats[key]) if stats.has(key) else rules.stat(self, key)
+
+
+func can_use(action: String) -> bool:
+	return action in level["actions"]
 
 
 ## Пустая строка — строить можно, иначе причина отказа.
@@ -196,7 +252,7 @@ func block_reason(id: String) -> String:
 		return "Игра окончена"
 	if is_building(id):
 		return "Уже строится"
-	if level_of(id) >= Catalog.max_level(id):
+	if level_of(id) >= max_level(id):
 		return "Максимальный уровень"
 	for r in Catalog.item(id)["requires"]:
 		if level_of(r) == 0:
@@ -235,7 +291,7 @@ func set_quiet(on: bool) -> void:
 
 
 func can_dummy() -> bool:
-	return not over and dummy_cd <= 0.0 and economy.money >= DUMMY_COST and traffic.imbalance() > 0.5
+	return not over and can_use("dummy") and dummy_cd <= 0.0 and economy.money >= DUMMY_COST and traffic.imbalance() > 0.5
 
 
 func send_dummies() -> bool:
@@ -243,6 +299,7 @@ func send_dummies() -> bool:
 		return false
 	economy.money -= DUMMY_COST
 	dummy_cd = 12.0
+	stats["dummies"] += 1
 	traffic.add_out(3)
 	log_event("info", "Три пустые фуры выехали мимо поста")
 	truck_moved.emit("dummy")
@@ -254,7 +311,7 @@ func lawyer_cost() -> float:
 
 
 func can_lawyer() -> bool:
-	return not over and lawyer_cd <= 0.0 and not intel.watched() and intel.suspicion >= 1.0 and economy.money >= lawyer_cost()
+	return not over and can_use("lawyer") and lawyer_cd <= 0.0 and not intel.watched() and intel.suspicion >= 1.0 and economy.money >= lawyer_cost()
 
 
 ## Деньги в обмен на спокойствие: каждый следующий раз дороже.
@@ -263,6 +320,7 @@ func hire_lawyer() -> bool:
 		return false
 	economy.money -= lawyer_cost()
 	lawyer_n += 1
+	stats["lawyers"] += 1
 	lawyer_cd = LAWYER_COOLDOWN
 	intel.suspicion = maxf(0.0, intel.suspicion - LAWYER_DROP)
 	log_event("good", "Юрист снял часть вопросов (−%d%%)", [int(LAWYER_DROP)])
@@ -270,7 +328,7 @@ func hire_lawyer() -> bool:
 
 
 func can_tarp() -> bool:
-	return not over and intel.tarp <= 0.0 and economy.money >= TARP_COST
+	return not over and can_use("tarp") and intel.tarp <= 0.0 and economy.money >= TARP_COST
 
 
 func cover_spoil() -> bool:
@@ -278,6 +336,7 @@ func cover_spoil() -> bool:
 		return false
 	economy.money -= TARP_COST
 	intel.tarp = TARP_TIME
+	stats["tarps"] += 1
 	log_event("info", "Отвалы накрыты брезентом на %d с", [int(TARP_TIME)])
 	return true
 
@@ -334,7 +393,7 @@ static func stamp(t: float) -> String:
 
 func to_dict() -> Dictionary:
 	return {
-		"version": VERSION, "rng_seed": str(rng.seed), "rng_state": str(rng.state), "time": time,
+		"version": VERSION, "level": level["id"], "rules": rules.to_dict(), "stats": stats.duplicate(true), "rng_seed": str(rng.seed), "rng_state": str(rng.state), "time": time,
 		"levels": levels.duplicate(), "builds": builds.duplicate(true), "log": log.duplicate(true),
 		"quiet": quiet, "snow": snow, "snowing": snowing, "next_snow": next_snow,
 		"runway_time": runway_time, "runway_cd": runway_cd, "dummy_cd": dummy_cd, "lawyer_cd": lawyer_cd, "lawyer_n": lawyer_n, "landing_seen": landing_seen,
@@ -348,7 +407,9 @@ static func validate(d: Dictionary) -> String:
 	for k in ["time", "snow", "snowing", "next_snow", "runway_time", "runway_cd", "dummy_cd", "next_accident"]:
 		if not _num(d.get(k)):
 			return k
-	for k in ["levels", "intel", "economy", "traffic"]:
+	if not _num(d.get("level")) or LevelDef.by_id(int(d["level"])).is_empty():
+		return "level"
+	for k in ["levels", "intel", "economy", "traffic", "rules", "stats"]:
 		if not d.get(k) is Dictionary:
 			return k
 	for k in ["builds", "log"]:
@@ -373,6 +434,14 @@ static func validate(d: Dictionary) -> String:
 	for e in d["log"]:
 		if not e is Dictionary or not _num(e.get("t")) or not e.get("kind") is String or not e.get("text") is String or not e.get("args", []) is Array:
 			return "log"
+	for k in ["peak", "pile", "quiet", "dummies", "tarps", "lawyers", "checks"]:
+		if not _num(d["stats"].get(k)):
+			return "stats." + k
+	if not d["stats"].get("seen") is Dictionary or not d["stats"]["seen"].values().all(_num):
+		return "stats.seen"
+	var place := Rules.make(LevelDef.by_id(int(d["level"]))["rules"]).validate(d["rules"])
+	if place != "":
+		return "rules." + place
 	for part: Array in [["intel", Intel.validate(d["intel"])], ["economy", Economy.validate(d["economy"])], ["traffic", Traffic.validate(d["traffic"])]]:
 		if part[1] != "":
 			return "%s.%s" % part
@@ -384,14 +453,16 @@ static func _num(v: Variant) -> bool:
 
 
 static func from_dict(d: Dictionary) -> Simulation:
-	var s := Simulation.new(1)
+	var s := Simulation.new(1, "", int(d["level"]))
+	s.rules.from_dict(d["rules"])
+	s.stats = d["stats"]
 	s.rng.seed = str(d["rng_seed"]).to_int()
 	s.rng.state = str(d["rng_state"]).to_int()
 	s.time = float(d["time"])
 	for id in d["levels"]:
 		if s.levels.has(id):
-			s.levels[id] = clampi(int(d["levels"][id]), 0, Catalog.max_level(id))
-	s.builds = d["builds"].filter(func(b: Dictionary) -> bool: return Catalog.ITEMS.has(b["id"]))
+			s.levels[id] = clampi(int(d["levels"][id]), 0, s.max_level(id))
+	s.builds = d["builds"].filter(func(b: Dictionary) -> bool: return s.levels.has(b["id"]))
 	s.log = d["log"]
 	s.quiet = d["quiet"]
 	s.snow = float(d["snow"])

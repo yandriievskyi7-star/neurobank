@@ -1,0 +1,104 @@
+{
+	"biome": "forest",
+	"name": "Заповедник",
+	"brief": "Экзамен главы. Промышленность запрещена, породу понемногу забирают на экотропы. Восемь объектов и лес не реже 65%.",
+	"seed": 197,
+	"shape": {
+		"body": 29,
+		"peak2": [
+			28,
+			-18,
+			15
+		],
+		"notch": [
+			8,
+			4
+		]
+	},
+	"rules": "forest",
+	"params": {
+		"goal": 65,
+		"haul": 16
+	},
+	"evidence": [
+		"clearing",
+		"spoil",
+		"traffic",
+		"heat",
+		"jam",
+		"entrance",
+		"tracks",
+		"grid"
+	],
+	"need": {
+		"camo": 1,
+		"garage": 1,
+		"hangar": 1,
+		"warehouse": 1,
+		"barracks": 1,
+		"canteen": 1,
+		"medbay": 1,
+		"generator": 1
+	},
+	"pool": [
+		"satellite",
+		"drone",
+		"inspection",
+		"ranger"
+	],
+	"final": [
+		"ranger",
+		"drone",
+		"satellite",
+		"ranger"
+	],
+	"ev_k": {
+		"clearing": 1.6
+	},
+	"bal": {
+		"road_cap": 0.85,
+		"start_money": 260
+	},
+	"stars": [
+		[
+			{
+				"stat": "peak",
+				"max": 40
+			}
+		],
+		[
+			{
+				"stat": "peak",
+				"max": 28
+			},
+			{
+				"stat": "tarps",
+				"max": 6
+			}
+		]
+	],
+	"hints": [
+		{
+			"until": {
+				"started": "logistics"
+			},
+			"text": "Дробилки нет. Каждый уровень логистики увозит 16 т породы в день на дорожки: стройте её раньше ангара."
+		}
+	],
+	"items": [
+		"hangar",
+		"warehouse",
+		"barracks",
+		"canteen",
+		"medbay",
+		"generator",
+		"camo",
+		"garage",
+		"exchanger",
+		"snowplow",
+		"logistics",
+		"sto",
+		"nursery"
+	],
+	"profile": "normal"
+}

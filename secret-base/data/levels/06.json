@@ -1,0 +1,65 @@
+{
+	"biome": "mountain",
+	"profile": "easy:normal",
+	"name": "Объект-30",
+	"brief": "Экзамен главы. Вся база целиком и все проверяющие сразу. Здесь пригодится всё, чему научила гора.",
+	"seed": 30,
+	"actions": [
+		"quiet",
+		"dummy",
+		"tarp",
+		"lawyer",
+		"plane"
+	],
+	"pool": [
+		"satellite",
+		"drone",
+		"inspection"
+	],
+	"final": [
+		"satellite",
+		"inspection",
+		"drone",
+		"satellite"
+	],
+	"stars": [
+		[
+			{
+				"stat": "peak",
+				"max": 45
+			}
+		],
+		[
+			{
+				"stat": "peak",
+				"max": 28
+			},
+			{
+				"stat": "end",
+				"max": 20
+			}
+		]
+	],
+	"hints": [],
+	"items": [
+		"hangar",
+		"warehouse",
+		"barracks",
+		"canteen",
+		"medbay",
+		"generator",
+		"command",
+		"camo",
+		"garage",
+		"exchanger",
+		"snowplow",
+		"logistics",
+		"runway",
+		"sto",
+		"crusher",
+		"tunnel"
+	],
+	"bal": {
+		"start_money": 170
+	}
+}

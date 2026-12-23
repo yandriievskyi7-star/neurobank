@@ -22,6 +22,7 @@ func legal_income(sim: Simulation) -> float:
 		total += Catalog.sum_field(id, sim.levels[id], "income") * sim.bal["income"]
 	if sim.level_of("crusher") > 0:
 		total += gravel_rate * GRAVEL_PRICE
+	total += sim.rules.income(sim)
 	if sim.quiet:
 		total *= sim.bal["quiet_income"]
 	return total * (0.85 if sim.intel.evidence["jam"] > 0.5 else 1.0)

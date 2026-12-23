@@ -1,0 +1,95 @@
+{
+	"biome": "mountain",
+	"profile": "easy",
+	"rules": "pass",
+	"name": "Пока метёт",
+	"brief": "Зимний перевал. Метель заметает колею к штольне, а в ясную погоду её видно всем. Возите в метель, в ясные часы стойте.",
+	"seed": 61,
+	"shape": {
+		"body": 42,
+		"peak2": [
+			26,
+			-20,
+			16
+		],
+		"notch": [
+			-8,
+			7
+		],
+		"snowline": 14
+	},
+	"snow": {
+		"on": 40,
+		"off": 50
+	},
+	"actions": [
+		"quiet",
+		"dummy",
+		"lawyer"
+	],
+	"evidence": [
+		"spoil",
+		"traffic",
+		"jam",
+		"entrance",
+		"tracks"
+	],
+	"need": {
+		"warehouse": 2,
+		"barracks": 1,
+		"canteen": 1
+	},
+	"max_levels": {
+		"logistics": 1
+	},
+	"pool": [
+		"satellite",
+		"drone"
+	],
+	"final": [
+		"drone",
+		"satellite"
+	],
+	"ev_k": {
+		"tracks": 4.0
+	},
+	"bal": {
+		"road_cap": 0.95,
+		"start_money": 190
+	},
+	"stars": [
+		[
+			{
+				"stat": "seen.tracks",
+				"max": 15
+			}
+		],
+		[
+			{
+				"stat": "seen.tracks",
+				"max": 15
+			},
+			{
+				"stat": "peak",
+				"max": 15
+			}
+		]
+	],
+	"hints": [
+		{
+			"until": {
+				"started": "warehouse"
+			},
+			"text": "Под часами видно, сколько ещё метёт. Начинайте зал с метелью, а в ясную погоду включайте тишину (T)."
+		}
+	],
+	"items": [
+		"warehouse",
+		"barracks",
+		"canteen",
+		"camo",
+		"logistics",
+		"sto",
+		"crusher"
+	]
+}
