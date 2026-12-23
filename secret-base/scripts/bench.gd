@@ -30,6 +30,7 @@ func _ready() -> void:
 func _run() -> void:
 	DirAccess.make_dir_recursive_absolute(folder)
 	main._auto = false
+	main.no_saves = true
 	main.set_quality(quality)
 	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
 	var s := Simulation.new(3)
@@ -79,7 +80,10 @@ func _run() -> void:
 		get_viewport().get_texture().get_image().save_png(folder.path_join(mode + ".png"))
 	out["video_mem_mb"] = snappedf(RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_VIDEO_MEM_USED) / 1048576.0, 0.1)
 	var f := FileAccess.open(folder.path_join("bench.json"), FileAccess.WRITE)
-	f.store_string(JSON.stringify(out, "  "))
-	f.close()
+	if f:
+		f.store_string(JSON.stringify(out, "  "))
+		f.close()
+	else:
+		push_error("Замер: нет доступа к папке %s" % folder)
 	print("BENCH ", JSON.stringify(out))
 	get_tree().quit()

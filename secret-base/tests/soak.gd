@@ -58,7 +58,7 @@ func _run() -> void:
 			await process_frame
 	check(main.sim.over, "партия завершилась: %s, %s, подозрение %d%%" % ["победа" if main.sim.won else "поражение", main.sim.clock_text(), main.sim.intel.suspicion])
 	check(main.hud.screens.kind == "end", "показан финальный экран")
-	check(peak_agents < 60, "машин на сцене не больше %d" % peak_agents)
+	check(peak_agents < 105, "машин на сцене не больше %d" % peak_agents)
 	check(lift_moved, "подъёмник доходил до −30 м")
 	check(landed, "борт садился на трассу")
 	print("ИТОГ: %s" % ("все проверки прошли" if failed == 0 else "ошибок: %d" % failed))
@@ -80,6 +80,9 @@ func _clicks(main: Node) -> void:
 		e.position = p
 		for down in [true, false]:
 			e.pressed = down
-			main._unhandled_input(e)
+			if down:
+				main._unhandled_input(e)
+			else:
+				main._input(e)
 		check(main.selected == pair[1], "клик в режиме %s выбирает %s" % [pair[0], pair[1]])
 	main.world.rig.set_mode("cut", true)

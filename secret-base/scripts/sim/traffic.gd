@@ -20,22 +20,22 @@ func imbalance() -> float:
 
 func tolerance(sim: Simulation) -> float:
 	var logi: int = [0, 2, 5][sim.level_of("logistics")]
-	return 3.0 + 3.0 * sim.level_of("garage") + logi + sim.level_of("sto")
+	return sim.bal["truck_tol"] + 3.0 * sim.level_of("garage") + logi + sim.level_of("sto")
 
 
 ## Доля фур, которые постам видны выезжающими обратно.
 func return_ratio(sim: Simulation) -> float:
-	return minf(0.95, 0.55 + 0.15 * mini(1, sim.level_of("tunnel")) + 0.12 * sim.level_of("garage"))
+	return minf(0.95, sim.bal["truck_back"] + 0.15 * mini(1, sim.level_of("tunnel")) + 0.12 * sim.level_of("garage"))
 
 
 func capacity(sim: Simulation) -> float:
-	return [0.62, 1.0, 1.25][sim.level_of("tunnel")]
+	return [sim.bal["road_cap"], maxf(1.0, sim.bal["road_cap"]), 1.25][sim.level_of("tunnel")]
 
 
 func step(sim: Simulation, dt: float) -> void:
 	var day := dt / Catalog.DAY
 	activity = maxf(0.0, activity - dt / 40.0)
-	drift = minf(drift + 0.8 * day, maxf(0.0, trucks_in - trucks_out))
+	drift = minf(drift + sim.bal["truck_forget"] * day, maxf(0.0, trucks_in - trucks_out))
 	if not sim.quiet:
 		supply_acc += _supply_rate(sim) * day
 		while supply_acc >= 1.0:
@@ -68,8 +68,6 @@ func _supply_rate(sim: Simulation) -> float:
 func _load(sim: Simulation) -> float:
 	var l := 0.40 + 0.05 * sim.level_of("sto") + 0.05 * sim.level_of("logistics")
 	l += 0.05 * sim.economy.active.size() + 0.08 * activity
-	if sim.intel.is_active("inspection"):
-		l += 0.22
 	if sim.snow > 0.3:
 		l += [0.22, 0.1, 0.0][sim.level_of("snowplow")]
 	if sim.runway_time > 0.0:
@@ -93,8 +91,19 @@ func add_out(n: int) -> void:
 func to_dict() -> Dictionary:
 	return {
 		"in": trucks_in, "out": trucks_out, "drift": drift, "supply": supply_acc,
-		"out_acc": out_acc, "pending": Array(pending), "activity": activity,
+		"out_acc": out_acc, "pending": Array(pending), "activity": activity, "load": load_factor,
 	}
+
+
+static func validate(d: Dictionary) -> String:
+	for k in ["in", "out", "drift", "supply", "out_acc", "activity"]:
+		if not Simulation._num(d.get(k)):
+			return k
+	if not Simulation._num(d.get("load", 0.0)):
+		return "load"
+	if not d.get("pending") is Array or not d["pending"].all(Simulation._num):
+		return "pending"
+	return ""
 
 
 func from_dict(d: Dictionary) -> void:
@@ -104,6 +113,7 @@ func from_dict(d: Dictionary) -> void:
 	supply_acc = float(d["supply"])
 	out_acc = float(d["out_acc"])
 	activity = float(d["activity"])
+	load_factor = float(d.get("load", load_factor))
 	pending.clear()
 	for p in d["pending"]:
 		pending.append(float(p))

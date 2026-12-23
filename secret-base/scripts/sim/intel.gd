@@ -17,22 +17,25 @@ const INFO := {
 const EVIDENCE: Array[String] = ["spoil", "traffic", "heat", "jam", "entrance", "tracks", "grid"]
 
 ## Фоновый прирост подозрения при улике 100%, %/мин.
-const PASSIVE := {"spoil": 9.0, "traffic": 8.0, "heat": 8.0, "jam": 3.0, "entrance": 3.0, "tracks": 5.0, "grid": 4.0}
+const PASSIVE := {"spoil": 9.0, "traffic": 8.0, "heat": 6.0, "jam": 3.0, "entrance": 2.1, "tracks": 5.0, "grid": 4.0}
 
 const EVENTS := {
-	"satellite": {"name": "Спутниковая съёмка", "dur": 14.0, "clean": "Снимки чистые", "weights": {"spoil": 17.0, "heat": 14.0, "entrance": 7.0, "tracks": 9.0}},
-	"drone": {"name": "Облёт дроном", "dur": 18.0, "clean": "Дрон ничего не нашёл", "weights": {"heat": 11.0, "entrance": 10.0, "tracks": 8.0, "spoil": 6.0}},
+	"satellite": {"name": "Спутниковая съёмка", "dur": 14.0, "clean": "Снимки чистые", "weights": {"spoil": 17.0, "heat": 14.0, "entrance": 4.9, "tracks": 9.0}},
+	"drone": {"name": "Облёт дроном", "dur": 18.0, "clean": "Дрон ничего не нашёл", "weights": {"heat": 11.0, "entrance": 7.0, "tracks": 8.0, "spoil": 6.0}},
 	"inspection": {"name": "Проверка гаража", "dur": 18.0, "clean": "Инспектор уехал ни с чем", "weights": {"traffic": 18.0, "jam": 8.0, "grid": 6.0, "lift": 16.0}},
 }
 const DECAY := 3.0 # естественный спад, %/мин
-const WARN := 14.0
+const FINAL_WARN := 9.0
+const FINAL_WARN_CMD := 6.0
+const CLEAN_BELOW := 4.0
+const CLEAN_BONUS := 6.0
 
 var suspicion := 5.0
 var evidence := {"spoil": 0.0, "traffic": 0.0, "heat": 0.0, "jam": 0.0, "entrance": 1.0, "tracks": 0.0, "grid": 0.0}
 var by_cause := {} # накопленный вклад причин для разбора
 var heat := 0.0
 var event := {} # {type, phase: warn/active, t, dur, acc}
-var next_event := 75.0
+var next_event := 0.0
 var last_type := ""
 var tarp := 0.0
 var final_queue: Array = []
@@ -53,7 +56,7 @@ func step(sim: Simulation, dt: float) -> void:
 	_measure(sim, dt)
 	var before := suspicion
 	for k in EVIDENCE:
-		_add(k, evidence[k] * PASSIVE[k] * dt / Catalog.DAY)
+		_add(k, evidence[k] * PASSIVE[k] * sim.bal["passive"] * dt / Catalog.DAY)
 	suspicion = maxf(0.0, suspicion - DECAY * dt / Catalog.DAY)
 	_step_event(sim, dt)
 	trend = lerpf(trend, (suspicion - before) / dt * Catalog.DAY, minf(1.0, dt * 0.8))
@@ -68,7 +71,7 @@ func _measure(sim: Simulation, dt: float) -> void:
 	evidence["heat"] = clampf((heat - 10.0) / 45.0, 0.0, 1.0)
 	evidence["jam"] = clampf((sim.traffic.load_factor - 0.85) / 0.5, 0.0, 1.0)
 	evidence["entrance"] = [1.0, 0.35, 0.05][sim.level_of("camo")]
-	var act := clampf(sim.traffic.activity / 2.0, 0.15, 1.0)
+	var act := clampf(sim.traffic.activity / 2.0, 0.0, 1.0)
 	evidence["tracks"] = sim.snow * act * [1.0, 0.3, 0.05][sim.level_of("snowplow")]
 	evidence["grid"] = clampf((sim.power_demand() - sim.power_capacity()) / 12.0, 0.0, 1.0)
 
@@ -101,11 +104,11 @@ func _step_event(sim: Simulation, dt: float) -> void:
 			if final_queue.is_empty():
 				sim.finish(true)
 			else:
-				_start(sim, final_queue.pop_front(), 9.0)
+				_start(sim, final_queue.pop_front(), FINAL_WARN + (FINAL_WARN_CMD if sim.level_of("command") > 0 else 0.0))
 			return
 		next_event -= dt
 		if next_event <= 0.0:
-			_start(sim, _pick(sim), WARN + (8.0 if sim.level_of("command") > 0 else 0.0))
+			_start(sim, _pick(sim), sim.bal["warn"] + (sim.bal["warn_cmd"] if sim.level_of("command") > 0 else 0.0))
 		return
 	event["t"] -= dt
 	if event["phase"] == "active":
@@ -152,31 +155,31 @@ func _start(sim: Simulation, type: String, warn: float) -> void:
 func _resolve(sim: Simulation) -> void:
 	var type: String = event["type"]
 	var w: Dictionary = EVENTS[type]["weights"]
-	var hard := 1.0 + minf(0.35, sim.time / Catalog.DAY * 0.015)
+	var hard := 1.0 + minf(sim.bal["hard_max"], sim.time / Catalog.DAY * sim.bal["hard_day"])
 	var total := 0.0
 	var worst := ""
 	var worst_v := 0.0
 	for k in w:
-		var v: float = float(event["acc"].get(k, 0.0)) * w[k] * hard
+		var v: float = float(event["acc"].get(k, 0.0)) * w[k] * hard * sim.bal["weight"]
 		_add(k, v)
 		total += v
 		if v > worst_v:
 			worst_v = v
 			worst = k
-	if total < 2.5:
-		suspicion = maxf(0.0, suspicion - 5.0)
-		sim.log_event("good", "%s (−5%%)", [EVENTS[type]["clean"]])
+	if total < CLEAN_BELOW:
+		suspicion = maxf(0.0, suspicion - CLEAN_BONUS)
+		sim.log_event("good", "%s (−6%%)", [EVENTS[type]["clean"]])
 	else:
 		sim.log_event("bad", "%s: главная улика — %s (+%d%%)", [EVENTS[type]["name"], INFO[worst]["name"].to_lower(), roundi(total)])
 	event = {}
 	var day := sim.time / Catalog.DAY
-	next_event = sim.rng.randf_range(46.0, 70.0) - minf(18.0, day * 0.8)
+	next_event = (sim.rng.randf_range(sim.bal["gap_min"], sim.bal["gap_max"]) - minf(10.0, day * 0.4)) * sim.bal["gap"]
 	sim.intel_changed.emit()
 
 
 func begin_final(sim: Simulation) -> void:
 	final_audit = true
-	final_queue = ["satellite", "inspection", "drone", "satellite"]
+	final_queue = ["satellite", "inspection", "drone", "satellite", "inspection"].slice(0, int(sim.bal["final_n"]))
 	sim.log_event("warn", "Готовность 100%. Началась генеральная проверка: переживите четыре инспекции подряд")
 	sim.intel_changed.emit()
 
@@ -196,14 +199,50 @@ func causes() -> Array:
 func to_dict() -> Dictionary:
 	return {
 		"suspicion": suspicion, "by_cause": by_cause.duplicate(), "heat": heat, "event": event.duplicate(true),
-		"next_event": next_event, "last_type": last_type, "tarp": tarp,
+		"evidence": evidence.duplicate(), "next_event": next_event, "last_type": last_type, "tarp": tarp,
 		"final": final_audit, "final_queue": final_queue.duplicate(),
 	}
+
+
+static func validate(d: Dictionary) -> String:
+	for k in ["suspicion", "heat", "next_event", "tarp"]:
+		if not Simulation._num(d.get(k)):
+			return k
+	if d["suspicion"] < 0.0 or d["suspicion"] > 100.0:
+		return "suspicion"
+	for k in ["by_cause", "event"]:
+		if not d.get(k) is Dictionary:
+			return k
+	for k in d["by_cause"]:
+		if not INFO.has(k) or not Simulation._num(d["by_cause"][k]):
+			return "by_cause"
+	if not d.get("evidence", {}) is Dictionary:
+		return "evidence"
+	for k in d.get("evidence", {}):
+		if not EVIDENCE.has(k) or not Simulation._num(d["evidence"][k]):
+			return "evidence"
+	if not d.get("last_type") is String or not d.get("final") is bool or not d.get("final_queue") is Array:
+		return "final"
+	for t in d["final_queue"]:
+		if not EVENTS.has(t):
+			return "final_queue"
+	var e: Dictionary = d["event"]
+	if not e.is_empty():
+		if not EVENTS.has(e.get("type")) or not e.get("phase") in ["warn", "active"] or not e.get("acc") is Dictionary:
+			return "event"
+		if not Simulation._num(e.get("t")) or not Simulation._num(e.get("dur")) or e["dur"] <= 0.0:
+			return "event.dur"
+		for k in e["acc"]:
+			if not Simulation._num(e["acc"][k]):
+				return "event.acc"
+	return ""
 
 
 func from_dict(d: Dictionary) -> void:
 	suspicion = float(d["suspicion"])
 	by_cause = d["by_cause"]
+	for k in d.get("evidence", {}):
+		evidence[k] = float(d["evidence"][k])
 	heat = float(d["heat"])
 	event = d["event"]
 	next_event = float(d["next_event"])

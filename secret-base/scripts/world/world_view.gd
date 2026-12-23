@@ -58,6 +58,7 @@ func _ready() -> void:
 	add_child(_under)
 	_under.position.z = SKIN
 	add_child(rig)
+	rig.sun = _sun
 	rig.env = (get_node("Env") as WorldEnvironment).environment
 	vehicles.world = self
 	add_child(vehicles)
@@ -72,8 +73,8 @@ func _environment() -> void:
 	e.sky = Sky.new()
 	e.sky.sky_material = sky_mat
 	e.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	e.ambient_light_color = Color(0.74, 0.80, 0.88)
-	e.ambient_light_energy = 0.52
+	e.ambient_light_color = Color(0.62, 0.74, 0.92)
+	e.ambient_light_energy = 0.44
 	e.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	e.tonemap_exposure = 1.12
 	e.tonemap_white = 2.2
@@ -87,9 +88,9 @@ func _environment() -> void:
 	e.glow_hdr_threshold = 1.15
 	e.fog_enabled = true
 	e.fog_mode = Environment.FOG_MODE_DEPTH
-	e.fog_light_color = Color(0.30, 0.33, 0.36)
+	e.fog_light_color = Color(0.40, 0.455, 0.51)
 	e.fog_density = 1.0
-	e.fog_depth_curve = 1.2
+	e.fog_depth_curve = 0.85
 	e.fog_sky_affect = 0.0
 	var we := WorldEnvironment.new()
 	we.name = "Env"
@@ -98,8 +99,8 @@ func _environment() -> void:
 
 	# Солнце сзади-слева: грань разреза остаётся в тени, и залы светятся сами.
 	_sun = DirectionalLight3D.new()
-	_sun.light_color = Color(1.0, 0.93, 0.82)
-	_sun.light_energy = 1.55
+	_sun.light_color = Color(1.0, 0.90, 0.74)
+	_sun.light_energy = 2.05
 	_sun.shadow_enabled = true
 	_sun.light_angular_distance = 1.2
 	_sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
@@ -134,11 +135,11 @@ func _permanent() -> void:
 	add_child(_smoke)
 
 	_snow = CPUParticles3D.new()
-	_snow.amount = 900
+	_snow.amount = 3400
 	_snow.lifetime = 9.0
 	_snow.preprocess = 0.0
 	_snow.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
-	_snow.emission_box_extents = Vector3(Layout.HALF_X, 1, Layout.HALF_Z)
+	_snow.emission_box_extents = Vector3(230, 1, 170)
 	_snow.direction = Vector3(0.3, -1, 0.1)
 	_snow.initial_velocity_min = 6.0
 	_snow.initial_velocity_max = 9.0
@@ -270,7 +271,7 @@ func bind(s: Simulation) -> void:
 	lift_target_door = 0.0
 	sync()
 	# Поток не должен начинаться с пустой дороги.
-	for i in 160:
+	for i in 420:
 		vehicles.step(0.1, 0.0)
 
 
@@ -286,6 +287,7 @@ func sync() -> void:
 	vehicles.use_tunnel = sim.level_of("tunnel") > 0
 	vehicles.rebuild_paths()
 	_block.visible = not vehicles.use_tunnel
+	diorama.set_bypass(not vehicles.use_tunnel)
 	for id in Catalog.ORDER:
 		_rebuild(id)
 	for b in sim.builds:
@@ -398,6 +400,7 @@ func _on_finished(id: String) -> void:
 		vehicles.use_tunnel = true
 		vehicles.rebuild_paths()
 		_block.visible = false
+		diorama.set_bypass(false)
 	_refresh_cut()
 	_refresh_marks()
 	_flash(id)
@@ -613,7 +616,8 @@ func set_lift(y: float, spin: float) -> void:
 func step(dt: float, real_dt: float) -> void:
 	_time += dt
 	frame_dt = 0.0
-	var jam: float = clampf((sim.traffic.load_factor - 0.7) / 0.7, 0.0, 1.0)
+	# Очередь у поста во время проверки только видна, уликой она не считается.
+	var jam: float = clampf((sim.traffic.load_factor + (0.25 if sim.intel.is_active("inspection") else 0.0) - 0.7) / 0.7, 0.0, 1.0)
 	vehicles.closed = sim.runway_time > 0.0
 	# Дробим шаг, чтобы на 4x машины не проскакивали друг друга.
 	var parts := maxi(1, ceili(dt / 0.05))
@@ -730,7 +734,7 @@ func _weather(dt: float) -> void:
 	_smoke.scale_amount_max = 0.7 + hot * 1.3
 	if sim.level_of("logistics") > 0:
 		_bike_t -= dt
-		if _bike_t <= 0.0:
+		if _bike_t <= 0.0 and not vehicles.closed:
 			_bike_t = 14.0
 			vehicles.cyclists()
 
@@ -773,7 +777,7 @@ func _make_gates(on: bool) -> void:
 	_gates.clear()
 	if not on:
 		return
-	for x in [51.5, 109.0]:
+	for x in [51.5, Vehicles.GATE_EAST]:
 		var post := Node3D.new()
 		post.position = Vector3(x, 1.1, -0.9)
 		add_child(post)

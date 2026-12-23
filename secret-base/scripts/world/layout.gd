@@ -4,8 +4,10 @@ extends RefCounted
 ## X — вдоль шоссе, Y — вверх, Z — к камере. Плоскость разреза — z = 0.
 
 const HALF_X := 112.0
-const HALF_Z := 62.0
+const HALF_Z := 64.0 # кратно 8: кольца дальнего рельефа стыкуются без щелей
 const BOTTOM := -44.0
+const DEEP := -900.0 # низ грани разреза, всегда ниже кадра
+const ROAD_END := 238.0 # дальние порталы, машины уходят в них
 const CELL := 2.0
 
 const ROAD_Z := -6.0
@@ -107,7 +109,9 @@ static func height(x: float, z: float) -> float:
 	d += n.get_noise_2d(cos(a) * 40.0 + 200.0, sin(a) * 40.0) * 0.07
 	var h := 0.0
 	if d < 1.0:
-		var foot := smoothstep(1.0, 0.86, d) * 10.5
+		# Южный склон к камере полого осыпается, у порталов, штольни и объезда остаётся крутым.
+		var talus := smoothstep(4.0, 24.0, z)
+		var foot := smoothstep(1.0, lerpf(0.86, 0.60, talus), d) * 10.5
 		var body := pow(clampf((0.92 - d) / 0.92, 0.0, 1.0), 1.25) * 38.0
 		var ridge := absf(n.get_noise_2d(x * 1.5, z * 1.5 + 90.0))
 		var crag := n.get_noise_2d(x * 2.6 + 50.0, z * 2.6) * 4.0
@@ -122,6 +126,28 @@ static func height(x: float, z: float) -> float:
 		h = maxf(0.0, n.get_noise_2d(x * 0.8 + 400.0, z * 0.8) + 0.25) * 9.0 * edge
 		h += maxf(0.0, n.get_noise_2d(x * 2.0, z * 2.0 + 300.0)) * 0.5
 		h *= flat_mask(x, z)
+		h += far_height(x, z)
+	return h
+
+
+## Рельеф за игровым полем: холмы, гряда с порталами дороги, горы на горизонте.
+static func far_height(x: float, z: float) -> float:
+	var out := Vector2(maxf(absf(x) - HALF_X, 0.0), maxf(absf(z) - HALF_Z, 0.0)).length()
+	if out <= 0.0:
+		return 0.0
+	var n := noise()
+	var road := absf(z - ROAD_Z)
+	var valley := smoothstep(9.0, 60.0, road)
+	# Холмы сразу за краем, не ниже нуля.
+	var h := maxf(0.0, n.get_noise_2d(x * 0.32 + 90.0, z * 0.32 - 40.0) + 0.18) * 24.0 * smoothstep(0.0, 70.0, out) * valley
+	# Гряда поперёк дороги: в ней стоят порталы.
+	var ridge := exp(-pow((absf(x) - ROAD_END - 22.0) / 20.0, 2.0))
+	h += ridge * (23.0 + n.get_noise_2d(x * 1.2, z * 1.2) * 14.0) * smoothstep(ROAD_END - 4.0, ROAD_END + 3.0, absf(x))
+	# Дальние горы. Потолок держим ниже линии взгляда при наклоне 14 градусов.
+	var far := smoothstep(90.0, 330.0, out)
+	var crest := 1.0 - absf(n.get_noise_2d(x * 0.22 + 700.0, z * 0.22)) * 2.2
+	h += far * clampf(crest, 0.0, 1.0) * minf(18.0 + out * 0.17, 120.0) * lerpf(smoothstep(14.0, 130.0, road), 1.0, smoothstep(260.0, 420.0, absf(x)))
+	h += absf(n.get_noise_2d(x * 1.7, z * 1.7)) * 6.0 * far * maxf(smoothstep(6.0, 24.0, road), smoothstep(ROAD_END, ROAD_END + 10.0, absf(x)))
 	return h
 
 
@@ -136,6 +162,11 @@ static func flat_mask(x: float, z: float) -> float:
 		var q := Vector2(maxf(absf(x - c.x) - s.x * 0.5, 0.0), maxf(absf(z - c.z) - s.z * 0.5, 0.0)).length()
 		m = minf(m, smoothstep(2.0, 6.0, q))
 	m = minf(m, smoothstep(9.0, 14.0, Vector2(x - PILE.x, z - PILE.z).length()))
-	for p in BYPASS:
-		m = minf(m, smoothstep(9.0, 15.0, Vector2(x - p.x, z - p.z).length()))
+	if absf(x) < 80.0 and z < 9.0 and z > -72.0:
+		# Точки пути идут через 1,5: каждой второй хватает, чтобы полотно не протыкал рельеф.
+		var pts := bypass_points()
+		var near := INF
+		for i in range(0, pts.size(), 2):
+			near = minf(near, Vector2(x - pts[i].x, z - pts[i].z).length_squared())
+		m = minf(m, smoothstep(9.0, 15.0, sqrt(near)))
 	return m

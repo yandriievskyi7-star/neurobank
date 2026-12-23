@@ -6,43 +6,67 @@ signal mode_picked(mode: String)
 signal action(id: String)
 
 const MODES: Array[String] = ["cut", "surface", "scan"]
+const MODE_NAMES := ["Разрез базы", "Поверхность и шоссе", "Спутник и разведка"]
 var _modes: Array[Button]
 var _quiet: Button
 var _dummy: Button
 var _tarp: Button
 var _plane: Button
+var _lawyer: Button
 
 
 func _ready() -> void:
 	var row := HBoxContainer.new()
 	add_child(row)
 	add_theme_stylebox_override("panel", UiKit.style(UiKit.PANEL, UiKit.LINE, 8))
-	_modes = UiKit.toggle_group(["Разрез базы", "Поверхность и шоссе", "Спутник и разведка"], func(i: int) -> void: mode_picked.emit(MODES[i]))
-	for i in 3:
-		_modes[i].tooltip_text = "F%d" % (i + 1)
-		row.add_child(_modes[i])
+	_modes = UiKit.toggle_group(MODE_NAMES, func(i: int) -> void: mode_picked.emit(MODES[i]))
+	for b in _modes:
+		row.add_child(b)
 	row.add_child(VSeparator.new())
-	_quiet = UiKit.button("Режим тишины", func() -> void: action.emit("quiet"), "T. Останавливает проходку, рейсы и подъёмник, остужает вентиляцию")
+	_quiet = _act(row, "quiet", "T. Останавливает проходку, рейсы и подъёмник, остужает вентиляцию. Доход ниже на 15%")
 	_quiet.toggle_mode = true
-	row.add_child(_quiet)
-	_dummy = UiKit.button("", func() -> void: action.emit("dummy"), "Три машины официально выезжают и выравнивают баланс")
-	row.add_child(_dummy)
-	_tarp = UiKit.button("", func() -> void: action.emit("tarp"), "Брезент прячет 70% отвала на 45 секунд")
-	row.add_child(_tarp)
-	_plane = UiKit.button("", func() -> void: action.emit("plane"), "Ускоряет текущие стройки. Нельзя сажать во время проверки")
-	row.add_child(_plane)
+	_dummy = _act(row, "dummy", "Три машины официально выезжают и выравнивают баланс")
+	_tarp = _act(row, "tarp", "Брезент прячет 70% отвала на 45 секунд")
+	_lawyer = _act(row, "lawyer", "Снимает 8% подозрения. Каждый следующий раз дороже, во время проверки не поможет")
+	_plane = _act(row, "plane", "Ускоряет текущие стройки. Не в тишине; посадку во время проверки заснимут")
+
+
+func _act(row: Control, id: String, tip: String) -> Button:
+	var b := UiKit.button("", func() -> void: action.emit(id), tip)
+	b.custom_minimum_size.x = 96
+	row.add_child(b)
+	return b
 
 
 func set_mode(m: String) -> void:
 	UiKit.mark(_modes, MODES.find(m))
 
 
+## Название и под ним цена, остаток времени или причина, почему нельзя.
+func _say(b: Button, title: String, cost: float, left: float, wait: String, why: String, sim: Simulation) -> void:
+	var state := ""
+	if left > 0.0:
+		state = Loc.t(wait) % ceili(left)
+	elif why != "":
+		state = Loc.t(why)
+	elif sim.economy.money < cost:
+		state = Loc.t("не хватает %d тыс.") % ceili(cost - sim.economy.money)
+	else:
+		state = Loc.t("%d тыс.") % int(cost)
+	b.text = Loc.t(title) + "\n" + state
+
+
 func refresh(sim: Simulation) -> void:
+	for i in 3:
+		_modes[i].text = "%s\nF%d" % [Loc.t(MODE_NAMES[i]), i + 1]
 	_quiet.set_pressed_no_signal(sim.quiet)
-	_dummy.text = Loc.t("Пустые фуры: %d тыс.") % int(Simulation.DUMMY_COST) if sim.dummy_cd <= 0.0 else Loc.t("Фуры через %d с") % ceili(sim.dummy_cd)
+	_quiet.text = Loc.t("Режим тишины") + "\n" + Loc.t("доход −15%")
+	_say(_dummy, "Пустые фуры", Simulation.DUMMY_COST, sim.dummy_cd, "через %d с", "" if sim.traffic.imbalance() > 0.5 else "нет перекоса", sim)
 	_dummy.disabled = not sim.can_dummy()
-	_tarp.text = Loc.t("Брезент: %d тыс.") % int(Simulation.TARP_COST) if sim.intel.tarp <= 0.0 else Loc.t("Накрыто, %d с") % ceili(sim.intel.tarp)
+	_say(_tarp, "Брезент", Simulation.TARP_COST, sim.intel.tarp, "накрыто, %d с", "", sim)
 	_tarp.disabled = not sim.can_tarp()
+	_say(_lawyer, "Юрист", sim.lawyer_cost(), sim.lawyer_cd, "через %d с", "идёт проверка" if sim.intel.watched() else "" if sim.intel.suspicion >= 1.0 else "вопросов нет", sim)
+	_lawyer.disabled = not sim.can_lawyer()
 	_plane.visible = sim.level_of("runway") > 0
-	_plane.text = "Принять борт" if sim.runway_cd <= 0.0 else Loc.t("Борт через %d с") % ceili(sim.runway_cd)
+	_say(_plane, "Принять борт", 0.0, sim.runway_cd, "через %d с", "мешает тишина" if sim.quiet else "нечего ускорять" if sim.builds.is_empty() else "готов", sim)
 	_plane.disabled = not sim.can_land()

@@ -10,12 +10,25 @@ signal quality_picked(i: int)
 signal quit_game
 signal language_picked(code: String)
 signal volume_picked(bus: String, on: bool)
+signal scale_picked(k: float)
+signal alpha_picked(k: float)
+signal windows_reset
+signal flag_picked(name: String, on: bool)
 
-const SLOT_NAMES := {"auto": "Автосохранение", "slot1": "Слот 1", "slot2": "Слот 2", "slot3": "Слот 3"}
+const SLOT_NAMES := {"auto": "Автосохранение", "quick": "Быстрое сохранение", "slot1": "Слот 1", "slot2": "Слот 2", "slot3": "Слот 3"}
 
 var kind := ""
 var _back := ""
 var sound := {"Music": true, "Sfx": true}
+var flags := {"focus_pause": true, "warn_pause": false}
+const SCALES: Array[float] = [0.9, 1.0, 1.15, 1.25]
+const ALPHAS: Array[float] = [0.8, 0.9, 0.95, 1.0]
+var ui_scale := 1.0
+var ui_alpha := 0.95
+var _settings_from := "pause"
+var playing := false # есть ли партия, которую жалко потерять
+var _end_sim: Simulation
+var _notice: Label
 var _box: VBoxContainer
 var _shade: ColorRect
 var _panel: PanelContainer
@@ -45,9 +58,22 @@ func close() -> void:
 	visible = false
 
 
+## Сообщение прямо в открытом окне: баннер под ним не виден.
+func notice(text: String) -> void:
+	if not visible:
+		return
+	if _notice == null or not is_instance_valid(_notice) or not _notice.is_inside_tree():
+		_notice = UiKit.para("", 13, UiKit.BAD)
+		_box.add_child(_notice)
+		_box.move_child(_notice, 1)
+	_notice.text = text
+
+
 func _open(k: String, title: String, lead: String, shade := 0.55, width := 440) -> void:
 	kind = k
 	visible = true
+	_notice = null
+	_box.add_theme_constant_override("separation", 10)
 	_shade.color = Color(0.02, 0.025, 0.03, shade)
 	_box.custom_minimum_size.x = width
 	for c in _box.get_children():
@@ -84,6 +110,7 @@ func show_start() -> void:
 		_add_button("Продолжить", func() -> void: load_from.emit(slot))
 	_add_button("Загрузить", show_slots.bind(false, "start"))
 	_language_row()
+	_add_button("Настройки", show_settings.bind("start"))
 	_add_button("Выйти", func() -> void: quit_game.emit())
 
 
@@ -103,13 +130,39 @@ func show_pause(quality: int) -> void:
 	_add_button("Продолжить", func() -> void: resume.emit(), true)
 	_add_button("Сохранить", show_slots.bind(true, "pause"))
 	_add_button("Загрузить", show_slots.bind(false, "pause"))
-	_add_button("Новая игра", func() -> void: new_game.emit())
-	_row("Графика", ["Низкая", "Средняя", "Высокая"], quality, func(i: int) -> void: quality_picked.emit(i))
+	_add_button("Новая игра", _ask_new)
+	_add_button("Настройки", show_settings.bind("pause"))
+	_add_button("Выйти из игры", func() -> void: quit_game.emit())
+
+
+func show_settings(from: String) -> void:
+	_settings_from = from
+	_open("settings", "Настройки", "", 0.55, 560)
+	_back = from
+	_box.add_theme_constant_override("separation", 8)
+	_row("Графика", ["Низкая", "Средняя", "Высокая"], int(get_meta("quality", 1)), func(i: int) -> void: quality_picked.emit(i))
 	_language_row()
 	_row("Музыка", ["Выкл", "Вкл"], int(sound["Music"]), func(i: int) -> void: volume_picked.emit("Music", i == 1))
 	_row("Звуки", ["Выкл", "Вкл"], int(sound["Sfx"]), func(i: int) -> void: volume_picked.emit("Sfx", i == 1))
+	_row("Размер интерфейса", SCALES.map(func(k: float) -> String: return "%d%%" % roundi(k * 100)), SCALES.find(ui_scale), func(i: int) -> void:
+		ui_scale = SCALES[i]
+		scale_picked.emit(ui_scale))
+	_row("Непрозрачность окон", ALPHAS.map(func(k: float) -> String: return "%d%%" % roundi(k * 100)), ALPHAS.find(ui_alpha), func(i: int) -> void:
+		ui_alpha = ALPHAS[i]
+		alpha_picked.emit(ui_alpha))
+	_row("Пауза, когда окно не активно", ["Выкл", "Вкл"], int(flags["focus_pause"]), func(i: int) -> void: flag_picked.emit("focus_pause", i == 1))
+	_row("Пауза при предупреждении о проверке", ["Выкл", "Вкл"], int(flags["warn_pause"]), func(i: int) -> void: flag_picked.emit("warn_pause", i == 1))
 	_box.add_child(UiKit.para("Мышь: левая выбирает и двигает, правая вращает, колесо приближает. Пробел — пауза, 1–3 — скорость, F1–F3 — камера, T — тишина, F5 / F9 — быстрое сохранение и загрузка.", 12))
-	_add_button("Выйти из игры", func() -> void: quit_game.emit())
+	_box.add_child(UiKit.para("Окна: тяните за заголовок. B — стройка, J — сводка, Tab — убрать или вернуть все, Home — на место.", 12))
+	_add_button("Вернуть окна на место", func() -> void: windows_reset.emit())
+	_add_button("Назад", go_back)
+
+
+func _ask_new() -> void:
+	_open("confirm", "Начать заново?", "Текущая партия закончится. Что не сохранено в слот, пропадёт.")
+	_back = "pause"
+	_add_button("Новая игра", func() -> void: new_game.emit(), true)
+	_add_button("Назад", go_back)
 
 
 func _row(title: String, names: Array, active: int, on_pick: Callable) -> void:
@@ -155,6 +208,10 @@ func show_languages(back: String) -> void:
 func go_back() -> void:
 	if _back == "start":
 		show_start()
+	elif _back == "settings":
+		show_settings(_settings_from)
+	elif _back == "end" and _end_sim:
+		show_end(_end_sim)
 	else:
 		show_pause(int(get_meta("quality", 1)))
 
@@ -163,12 +220,12 @@ func show_slots(saving: bool, back: String) -> void:
 	_back = back
 	_open("slots", "Сохранить игру" if saving else "Загрузить игру", "")
 	for s in SaveStore.SLOTS:
-		if saving and s == "auto":
+		if saving and s in ["auto", "quick"]:
 			continue
 		var i := SaveStore.info(s)
 		var text := Loc.t(SLOT_NAMES[s])
 		if i.is_empty():
-			text += Loc.t(": пусто")
+			text += Loc.t({"broken": ": файл повреждён", "newer": ": из более новой версии игры"}.get(SaveStore.error, ": пусто"))
 		else:
 			text += Loc.t(": %s, подозрение %d%%, %s") % [Loc.low(Simulation.stamp(i["time"])), roundi(i["suspicion"]), i["saved_at"]]
 		var b := _add_button(text, func() -> void: (save_to if saving else load_from).emit(s))
@@ -177,6 +234,7 @@ func show_slots(saving: bool, back: String) -> void:
 
 
 func show_end(sim: Simulation) -> void:
+	_end_sim = sim
 	var causes := sim.intel.causes()
 	if sim.won:
 		_open("end", "База готова", "Генеральная проверка ничего не нашла. Для всех это по-прежнему тоннель, гараж и теплица.", 0.6, 560)
@@ -214,5 +272,5 @@ func show_end(sim: Simulation) -> void:
 			for e in tail:
 				_box.add_child(UiKit.para("%s. %s" % [Simulation.stamp(e["t"]), Loc.entry(e)], 12))
 	_add_button("Новая игра", func() -> void: new_game.emit(), true)
-	_add_button("Загрузить", show_slots.bind(false, "start"))
+	_add_button("Загрузить", show_slots.bind(false, "end"))
 	_add_button("Осмотреть базу", close)

@@ -1,5 +1,5 @@
 class_name BuildPanel
-extends PanelContainer
+extends FloatPanel
 ## Левое меню: объекты по группам, цена, время, причина отказа.
 
 signal picked(id: String)
@@ -15,15 +15,8 @@ var _slots: Label
 
 func _ready() -> void:
 	custom_minimum_size.x = 306
-	var col := VBoxContainer.new()
-	add_child(col)
-	var head := HBoxContainer.new()
-	col.add_child(head)
-	var t := UiKit.label("Стройка", 16, UiKit.INK, true)
-	t.size_flags_horizontal = SIZE_EXPAND_FILL
-	head.add_child(t)
 	_slots = UiKit.label("", 12, UiKit.DIM)
-	head.add_child(_slots)
+	var col := frame("Стройка", "left", _slots)
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 4)
 	col.add_child(row)
@@ -75,18 +68,23 @@ func _card(id: String) -> Dictionary:
 	col.add_child(info)
 	var pb := UiKit.bar(5)
 	col.add_child(pb)
+	var stop := UiKit.para("", 12, UiKit.AMBER)
+	col.add_child(stop)
 	var b := UiKit.button("", func() -> void: build_pressed.emit(id))
 	col.add_child(b)
 	root.gui_input.connect(func(e: InputEvent) -> void:
 		if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT:
 			picked.emit(id))
-	return {"root": root, "lvl": lvl, "info": info, "bar": pb, "btn": b, "sel": null}
+	return {"root": root, "lvl": lvl, "info": info, "bar": pb, "stop": stop, "btn": b, "sel": null}
 
 
 func refresh(sim: Simulation, selected: String) -> void:
-	_scroll.custom_minimum_size.y = minf(_list.get_combined_minimum_size().y, get_viewport_rect().size.y - 252.0)
-	size.y = 0.0
 	_slots.text = Loc.t("Бригады %d из %d") % [sim.builds.size(), sim.build_slots()]
+	if mode != Mode.OPEN:
+		settle()
+		return
+	_scroll.custom_minimum_size.y = minf(_list.get_combined_minimum_size().y, room(_scroll))
+	settle()
 	for id in _cards:
 		var c: Dictionary = _cards[id]
 		if not c["root"].visible:
@@ -100,6 +98,7 @@ func refresh(sim: Simulation, selected: String) -> void:
 		var b := sim.build_of(id)
 		c["bar"].visible = not b.is_empty()
 		c["btn"].visible = b.is_empty() and lv < mx
+		c["stop"].visible = false
 		if not b.is_empty():
 			c["bar"].value = b["t"] / b["dur"]
 			var stopped: bool = sim.quiet and Catalog.item(id)["hidden"]
@@ -108,11 +107,17 @@ func refresh(sim: Simulation, selected: String) -> void:
 			c["info"].text = "Построено полностью"
 		else:
 			var next := Catalog.level(id, lv + 1)
-			c["info"].text = next["effect"]
+			c["info"].text = Loc.t(next["effect"]) + ("\n" + Loc.t("Не хватает энергии: строим медленнее") if sim.power_demand() > sim.power_capacity() else "")
 			var why := sim.block_reason(id)
 			c["btn"].disabled = why != ""
-			var price := Loc.t("%d тыс. ₽, %d с") % [next["cost"], next["time"]]
+			var price := Loc.t("%d тыс. ₽, %d с") % [sim.cost_of(id, lv + 1), ceili(next["time"] / sim.build_speed())]
 			c["btn"].text = Loc.t("Построить: " if lv == 0 else "Улучшить: ") + price
-			c["btn"].tooltip_text = Loc.t(why)
-			if why != "" and why != "Не хватает денег":
-				c["btn"].text = Loc.t(why)
+			c["stop"].visible = why != ""
+			c["stop"].text = why_text(sim, id, why)
+
+
+## Причина отказа; для денег — сколько ещё нужно.
+static func why_text(sim: Simulation, id: String, why: String) -> String:
+	if why == "Не хватает денег":
+		return Loc.t("Не хватает %d тыс.") % ceili(sim.cost_of(id, sim.level_of(id) + 1) - sim.economy.money)
+	return Loc.t(why)

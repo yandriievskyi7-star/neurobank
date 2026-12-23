@@ -1,9 +1,12 @@
 class_name SaveStore
 extends RefCounted
-## Локальные сохранения: user://saves/*.json. Запись через временный файл, чтобы сбой не портил слот.
+## Локальные сохранения: user://saves/*.json. Новый файл сначала проверяется, прежний остаётся как .bak.
 
 const DIR := "user://saves"
-const SLOTS: Array[String] = ["auto", "slot1", "slot2", "slot3"]
+const SLOTS: Array[String] = ["auto", "quick", "slot1", "slot2", "slot3"]
+
+## Почему последнее чтение не удалось: "" / "empty" / "broken" / "newer".
+static var error := ""
 
 
 static func path(slot: String) -> String:
@@ -14,38 +17,81 @@ static func save(slot: String, sim: Simulation) -> bool:
 	DirAccess.make_dir_recursive_absolute(DIR)
 	var data := sim.to_dict()
 	data["saved_at"] = Time.get_datetime_string_from_system(false, true)
-	var tmp := path(slot) + ".tmp"
+	# full_precision: иначе состояние после загрузки чуть разойдётся с исходным.
+	return write_text(path(slot), JSON.stringify(data, "\t", true, true))
+
+
+## Запись, после которой на диске всегда есть целый файл: новый или прежний.
+static func write_text(file: String, text: String) -> bool:
+	var tmp := file + ".tmp"
 	var f := FileAccess.open(tmp, FileAccess.WRITE)
 	if f == null:
 		return false
-	# full_precision: иначе состояние после загрузки чуть разойдётся с исходным.
-	f.store_string(JSON.stringify(data, "\t", true, true))
+	f.store_string(text)
+	f.flush()
+	var ok := f.get_error() == OK
 	f.close()
-	return DirAccess.rename_absolute(tmp, path(slot)) == OK
+	# Полный диск обрезает файл молча, поэтому читаем обратно.
+	if not ok or FileAccess.get_file_as_string(tmp) != text:
+		DirAccess.remove_absolute(tmp)
+		return false
+	var bak := file + ".bak"
+	if FileAccess.file_exists(file):
+		DirAccess.remove_absolute(bak)
+		if DirAccess.rename_absolute(file, bak) != OK:
+			return false
+	if DirAccess.rename_absolute(tmp, file) == OK:
+		return true
+	DirAccess.rename_absolute(bak, file)
+	return false
 
 
 static func load_slot(slot: String) -> Simulation:
-	var d := _read(slot)
+	var d := read(slot)
 	return Simulation.from_dict(d) if not d.is_empty() else null
 
 
-## Краткие сведения для меню; пустой словарь — слот пуст или повреждён.
+## Краткие сведения для меню; пустой словарь — загрузить нечего, причина в error.
 static func info(slot: String) -> Dictionary:
-	var d := _read(slot)
+	var d := read(slot)
 	if d.is_empty():
 		return {}
-	return {"time": float(d["time"]), "saved_at": d.get("saved_at", ""), "suspicion": float(d["intel"]["suspicion"]), "over": d["over"]}
+	return {"time": float(d["time"]), "saved_at": str(d.get("saved_at", "")), "suspicion": float(d["intel"]["suspicion"]), "over": d["over"]}
 
 
-static func _read(slot: String) -> Dictionary:
-	if not FileAccess.file_exists(path(slot)):
+static func read(slot: String) -> Dictionary:
+	var d := _parse(path(slot))
+	if d.is_empty() and error in ["broken", "empty"] and FileAccess.file_exists(path(slot) + ".bak"):
+		var why := error
+		d = _parse(path(slot) + ".bak")
+		if d.is_empty():
+			error = why
+	return d
+
+
+static func _parse(file: String) -> Dictionary:
+	error = "empty"
+	if not FileAccess.file_exists(file):
 		return {}
+	error = "broken"
 	var json := JSON.new()
-	if json.parse(FileAccess.get_file_as_string(path(slot))) != OK or not json.data is Dictionary:
-		push_warning("Сохранение %s повреждено" % slot)
+	if json.parse(FileAccess.get_file_as_string(file)) != OK or not json.data is Dictionary:
 		return {}
 	var d: Dictionary = json.data
-	if int(d.get("version", 0)) != Simulation.VERSION or not d.has_all(["time", "levels", "builds", "intel", "economy", "traffic"]):
-		push_warning("Сохранение %s другой версии" % slot)
+	if not (d.get("version") is float or d.get("version") is int):
 		return {}
+	if int(d["version"]) > Simulation.VERSION:
+		error = "newer"
+		return {}
+	d = _migrate(d)
+	var why := Simulation.validate(d)
+	if why != "":
+		push_warning("Сохранение %s: %s" % [file, why])
+		return {}
+	error = ""
+	return d
+
+
+## Перенос старых версий по одной ступени.
+static func _migrate(d: Dictionary) -> Dictionary:
 	return d

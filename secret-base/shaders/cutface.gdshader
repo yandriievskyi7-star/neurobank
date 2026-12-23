@@ -1,5 +1,5 @@
 shader_type spatial;
-render_mode cull_disabled, specular_disabled;
+render_mode cull_disabled, specular_disabled, fog_disabled;
 // Лицевая грань разреза. Залы — вырезы в породе с бетонной обделкой и отсветом изнутри,
 // ещё не построенные показаны пунктиром, как на чертеже.
 
@@ -30,6 +30,9 @@ float box_sdf(vec2 p, vec4 r) {
 void fragment() {
 	vec2 p = wpos.xy;
 	vec3 col = strata_color(p, depth);
+	// Глубже базы и в стороны от неё порода уходит в темноту: взгляд остаётся на залах.
+	float quiet = max(smoothstep(-42.0, -120.0, p.y), smoothstep(110.0, 230.0, abs(p.x)) * smoothstep(-2.0, -30.0, p.y));
+	col = mix(col, vec3(0.018, 0.021, 0.026), quiet * 0.8);
 	vec3 glow = vec3(0.0);
 	float line = 0.0;
 	float rough_edge = (s_noise(p * 1.3) - 0.5) * 0.9;

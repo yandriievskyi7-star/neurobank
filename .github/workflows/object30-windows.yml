@@ -55,7 +55,7 @@ jobs:
         run: |
           [Console]::OutputEncoding = [Text.Encoding]::UTF8
           $g = "C:\godot\Godot_v$($env:GODOT)_win64_console.exe"
-          foreach ($a in @(@("run_tests.gd","unit"), @("ui_click.gd",""), @("soak.gd",""), @("loc.gd",""), @("cpu.gd",""))) {
+          foreach ($a in @(@("run_tests.gd","unit"), @("ui_click.gd",""), @("soak.gd",""), @("saves.gd",""), @("windows.gd",""), @("world.gd",""), @("loc.gd",""), @("cpu.gd",""))) {
             $out = & $g --headless --path secret-base -s "res://tests/$($a[0])" -- $a[1] 2>&1 | ForEach-Object { "$_" }
             $code = $LASTEXITCODE
             $out | Out-Host

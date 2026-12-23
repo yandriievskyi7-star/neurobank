@@ -7,6 +7,9 @@ const MAX_HOLES := 20
 var terrain_mat: ShaderMaterial
 var face_mat: ShaderMaterial
 var bypass_old: Node3D
+var bypass_marks: Node3D # разметка объезда: с тоннелем он закрыт
+var bypass_shut: Node3D
+var far: Backdrop
 var _pads: Array[Vector4] = []
 var _pad_colors: Array[Vector4] = []
 
@@ -16,8 +19,8 @@ func _ready() -> void:
 	face_mat = _shader("cutface")
 	_terrain()
 	_cut_face()
-	_sides()
-	_table()
+	far = Backdrop.new()
+	add_child(far)
 	_roads()
 	_forest()
 	_ruler()
@@ -78,11 +81,11 @@ func _wall(points: PackedVector3Array, normal: Vector3, mat: Material) -> void:
 	var idx := PackedInt32Array()
 	for p in points:
 		v.append(p)
-		v.append(Vector3(p.x, Layout.BOTTOM, p.z))
+		v.append(Vector3(p.x, Layout.DEEP, p.z))
 		n.append(normal)
 		n.append(normal)
 		uv.append(Vector2(0, 0))
-		uv.append(Vector2(p.y - Layout.BOTTOM, 0))
+		uv.append(Vector2(p.y - Layout.DEEP, 0))
 	for i in points.size() - 1:
 		var a := i * 2
 		# По часовой стрелке со стороны нормали: точки идут слева направо для смотрящего.
@@ -106,36 +109,17 @@ func _line(from: Vector2, to: Vector2) -> PackedVector3Array:
 
 
 func _cut_face() -> void:
-	_wall(_line(Vector2(-Layout.HALF_X, 0), Vector2(Layout.HALF_X, 0)), Vector3.BACK, face_mat)
-
-
-func _sides() -> void:
-	var m := _shader("block_side")
-	var x := Layout.HALF_X
-	var z := Layout.HALF_Z
-	_wall(_line(Vector2(-x, z), Vector2(x, z)), Vector3.BACK, m)
-	_wall(_line(Vector2(x, z), Vector2(x, -z)), Vector3.RIGHT, m)
-	_wall(_line(Vector2(x, -z), Vector2(-x, -z)), Vector3.FORWARD, m)
-	_wall(_line(Vector2(-x, -z), Vector2(-x, z)), Vector3.LEFT, m)
-
-
-func _table() -> void:
-	var pm := PlaneMesh.new()
-	pm.size = Vector2(9000, 9000)
-	var m := StandardMaterial3D.new()
-	m.albedo_color = Color(0.15, 0.165, 0.18)
-	m.disable_receive_shadows = true
-	m.roughness = 1.0
-	m.metallic_specular = 0.0
-	pm.material = m
-	var mi := MeshInstance3D.new()
-	mi.mesh = pm
-	mi.position.y = Layout.BOTTOM - 0.05
-	add_child(mi)
+	# Разрез тянется за пределы кадра во все стороны: у земли нет ни боков, ни дна.
+	var pts := PackedVector3Array()
+	var x := -1024.0
+	while x <= 1024.0:
+		pts.append(Vector3(x, Layout.height(x, 0.0), 0.0))
+		x += Layout.CELL if x >= -Layout.HALF_X and x < Layout.HALF_X else (4.0 if absf(x) < 256.0 else 16.0)
+	_wall(pts, Vector3.BACK, face_mat)
 
 
 func _roads() -> void:
-	var x := Layout.HALF_X
+	var x := Layout.ROAD_END + 8.0
 	var z := Layout.ROAD_Z
 	var k := Kit.new()
 	k.box("asphalt", Vector3(0, 0.0, z), Vector3(x * 2, 0.16, 8.4))
@@ -144,7 +128,7 @@ func _roads() -> void:
 		k.box("line", Vector3(0, 0.09, z + side * 3.9), Vector3(x * 2, 0.02, 0.16))
 	k.box("yellow", Vector3(0, 0.09, z - 0.14), Vector3(x * 2, 0.02, 0.1))
 	k.box("yellow", Vector3(0, 0.09, z + 0.14), Vector3(x * 2, 0.02, 0.1))
-	for i in range(-37, 38):
+	for i in range(-81, 82):
 		for side in [-1, 1]:
 			k.box("line", Vector3(i * 3.0, 0.09, z + side * 2.05), Vector3(1.4, 0.02, 0.09))
 	k.put(self)
@@ -154,7 +138,7 @@ func _roads() -> void:
 	for s in [-1, 1]:
 		for i in range(0, 14):
 			var px: float = s * (54.0 + i * 4.0)
-			if absf(px) > x - 1 or (s < 0 and px > -76.0 and px < -50.0):
+			if absf(px) > Layout.HALF_X - 1 or (s < 0 and px > -76.0 and px < -50.0):
 				continue
 			r.box("steel", Vector3(px, 0.4, z + 4.6), Vector3(0.14, 0.8, 0.14))
 			r.box("grey", Vector3(px + s * 2.0, 0.65, z + 4.6), Vector3(4.0, 0.28, 0.08))
@@ -168,7 +152,10 @@ func _roads() -> void:
 	add_child(bypass_old)
 	var pts := Layout.bypass_points()
 	_ribbon(bypass_old, pts, 4.2, 0.05, "asphalt_old")
-	_dashes(bypass_old, pts)
+	bypass_marks = Node3D.new()
+	bypass_old.add_child(bypass_marks)
+	_dashes(bypass_marks, pts)
+	_shut(pts)
 	# Проезд к штольне.
 	var d := Kit.new()
 	d.box("asphalt_old", Vector3(-49.5, 0.04, -19), Vector3(9.0, 0.06, 4.0))
@@ -196,6 +183,30 @@ func _ribbon(parent: Node, pts: PackedVector3Array, half: float, y: float, mat: 
 	arr[Mesh.ARRAY_INDEX] = idx
 	var mi := _mesh(arr, Pal.mat(mat))
 	mi.reparent(parent)
+
+
+## Блоки поперёк объезда: с запада сразу за поворотом к штольне, с востока у съезда.
+func _shut(pts: PackedVector3Array) -> void:
+	bypass_shut = Node3D.new()
+	add_child(bypass_shut)
+	var k := Kit.new()
+	for z in [-28.0, -13.0]:
+		var best := 0
+		for i in pts.size() - 1:
+			if (pts[i].x < 0.0) == (z < -20.0) and absf(pts[i].z - z) < absf(pts[best].z - z) or (pts[best].x < 0.0) != (z < -20.0):
+				best = i
+		var dir := (pts[best + 1] - pts[best]).normalized()
+		var side := Vector3(-dir.z, 0, dir.x)
+		for j in 4:
+			k.box("concrete" if j % 2 else "red", pts[best] + side * (j * 2.1 - 3.15) + Vector3.UP * 0.5, Vector3(0.8, 1.0, 1.9), Vector3(0, rad_to_deg(atan2(-dir.z, dir.x)), 0))
+	k.put(bypass_shut)
+	bypass_shut.visible = false
+
+
+## Тоннель открыт: объезд закрыт блоками и без разметки.
+func set_bypass(open: bool) -> void:
+	bypass_marks.visible = open
+	bypass_shut.visible = not open
 
 
 func _dashes(parent: Node, pts: PackedVector3Array) -> void:
@@ -227,7 +238,7 @@ func _forest() -> void:
 	_scatter(_rock_mesh(), rocks)
 
 
-func _scatter(mesh: Mesh, items: Array[Transform3D]) -> void:
+func _scatter(mesh: Mesh, items: Array[Transform3D]) -> MultiMeshInstance3D:
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	mm.mesh = mesh
@@ -238,6 +249,7 @@ func _scatter(mesh: Mesh, items: Array[Transform3D]) -> void:
 	mi.multimesh = mm
 	mi.material_override = _shader("clipped_prop")
 	add_child(mi)
+	return mi
 
 
 func _tree_mesh() -> Mesh:

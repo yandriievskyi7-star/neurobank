@@ -15,8 +15,11 @@ const LIMITS := {
 	"scan": {"yaw": [-9999.0, 9999.0], "pitch": [60.0, 89.0]},
 }
 
+const OPEN := 400.0 # плоскость разреза отъезжает за дальние холмы
+
 var camera := Camera3D.new()
 var env: Environment
+var sun: DirectionalLight3D
 var mode := "cut"
 var target := Vector3.ZERO
 var yaw := 0.0
@@ -49,7 +52,7 @@ func set_mode(m: String, instant := false) -> void:
 		_y = yaw
 		_p = pitch
 		_d = dist
-		clip = 0.0 if m == "cut" else 80.0
+		clip = 0.0 if m == "cut" else OPEN
 		scan = 1.0 if m == "scan" else 0.0
 	mode_changed.emit(m)
 
@@ -93,9 +96,11 @@ func _process(dt: float) -> void:
 	_y = lerpf(_y, yaw, w)
 	_p = lerpf(_p, pitch, w)
 	_d = lerpf(_d, dist, w)
-	clip = move_toward(clip, 0.0 if mode == "cut" else 80.0, dt * 70.0)
+	if sun == null:
+		return
+	clip = move_toward(clip, 0.0 if mode == "cut" else OPEN, dt * OPEN)
 	scan = move_toward(scan, 1.0 if mode == "scan" else 0.0, dt * 1.8)
-	RenderingServer.global_shader_parameter_set("clip_z", clip)
+	RenderingServer.global_shader_parameter_set("clip_z", clip if clip < OPEN - 0.5 else 5000.0)
 	RenderingServer.global_shader_parameter_set("scan_mix", scan)
 
 	var ry := deg_to_rad(_y)
@@ -104,11 +109,16 @@ func _process(dt: float) -> void:
 	camera.position = _t + dir * _d
 	camera.look_at(_t, Vector3.UP if _p < 85.0 else Vector3(-sin(ry), 0, -cos(ry)))
 	# Ближняя плоскость прижата к диораме: вся карта теней достаётся макету.
-	camera.near = maxf(1.0, _d - 190.0)
+	# Нижний луч кадра касается земли на этой глубине; ближе ничего нет.
+	var half := deg_to_rad(camera.fov * 0.5)
+	# (с запасом на холмы до 75 единиц перед камерой, иначе плоскость их срезает).
+	var ground := (camera.position.y - (0.0 if mode == "cut" else 75.0)) / sin(rp + half) * cos(half)
+	camera.near = maxf(_d * 0.2, minf(_d - 190.0, ground))
 	camera.far = _d + 2600.0
+	sun.directional_shadow_max_distance = _d + 260.0
 	if env:
 		env.fog_depth_begin = _d * 0.96
-		env.fog_depth_end = _d + 520.0
+		env.fog_depth_end = _d + lerpf(420.0, 620.0, clampf(clip / OPEN, 0.0, 1.0))
 
 
 func ray(screen: Vector2) -> Array[Vector3]:

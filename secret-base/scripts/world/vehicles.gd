@@ -4,12 +4,16 @@ extends Node3D
 ## {path, speed}, {wait}, {lift, spin}, {call}.
 
 const SPEED := 10.5
+const GATE_WEST := 51.5 # шлагбаумы посадочного участка
+const GATE_EAST := 190.0
+const CELL := 15.0 # дальше этого расстояния машины друг друга не видят
 
 static var _meshes := {}
 
 var world: WorldView
 var agents: Array = []
 var use_tunnel := false
+var _lanes := {} # машины по участкам шоссе, чтобы не сравнивать каждую с каждой
 var closed := false # трасса перекрыта под посадку
 var _spawn_e := 0.0
 var _spawn_w := 1.5
@@ -120,7 +124,7 @@ static func _car(k: Kit, c: String) -> void:
 # --- Пути ---
 
 func rebuild_paths() -> void:
-	var x := Layout.HALF_X - 1.0
+	var x := Layout.ROAD_END + 5.0
 	if use_tunnel:
 		_path_e = PackedVector3Array([Vector3(-x, 0.1, Layout.LANE_EAST), Vector3(x, 0.1, Layout.LANE_EAST)])
 		_path_w = PackedVector3Array([Vector3(x, 0.1, Layout.LANE_WEST), Vector3(-x, 0.1, Layout.LANE_WEST)])
@@ -165,7 +169,7 @@ func _bypass_part(until_z: float) -> Array[Vector3]:
 
 
 func _adit_in() -> PackedVector3Array:
-	var pts := PackedVector3Array([Vector3(-Layout.HALF_X + 1, 0.1, Layout.LANE_EAST)])
+	var pts := PackedVector3Array([Vector3(-Layout.ROAD_END - 5, 0.1, Layout.LANE_EAST)])
 	pts.append_array(PackedVector3Array(_bypass_part(-15.0)))
 	pts.append_array(smooth([pts[pts.size() - 1], Vector3(-50.5, 0.1, -18.6), Vector3(-46, 0.1, -19), Vector3(-39, 0.1, -19)]))
 	return pts
@@ -173,7 +177,7 @@ func _adit_in() -> PackedVector3Array:
 
 func _adit_out() -> PackedVector3Array:
 	var pts := smooth([Vector3(-39, 0.1, -19), Vector3(-47, 0.1, -19), Vector3(-54, 0.1, -17.5), Vector3(-57, 0.1, -12), Vector3(-62, 0.1, -8.2), Vector3(-70, 0.1, Layout.LANE_WEST)])
-	pts.append(Vector3(-Layout.HALF_X + 1, 0.1, Layout.LANE_WEST))
+	pts.append(Vector3(-Layout.ROAD_END - 5, 0.1, Layout.LANE_WEST))
 	return pts
 
 
@@ -190,6 +194,10 @@ func spawn(kind: String, phases: Array) -> Dictionary:
 
 
 func step(dt: float, jam: float) -> void:
+	_lanes.clear()
+	for a in agents:
+		if a["node"].visible:
+			_lanes.get_or_add(floori(a["node"].position.x / CELL), []).append(a)
 	_traffic(dt, jam)
 	for a in agents.duplicate():
 		_step_agent(a, dt, jam)
@@ -198,7 +206,7 @@ func step(dt: float, jam: float) -> void:
 func _traffic(dt: float, jam: float) -> void:
 	_spawn_e -= dt
 	_spawn_w -= dt
-	if agents.size() > 46:
+	if agents.size() > 100:
 		return
 	var gap := lerpf(3.4, 1.5, clampf(jam, 0.0, 1.0))
 	if _spawn_e <= 0.0 and _free(_path_e[0]):
@@ -219,9 +227,11 @@ func _road_agent(path: PackedVector3Array) -> void:
 
 
 func _free(p: Vector3) -> bool:
-	for a in agents:
-		if a["node"].visible and a["node"].position.distance_squared_to(p) < 130.0:
-			return false
+	var c := floori(p.x / CELL)
+	for i in range(c - 1, c + 2):
+		for a in _lanes.get(i, []):
+			if a["node"].position.distance_squared_to(p) < 130.0:
+				return false
 	return true
 
 
@@ -240,6 +250,8 @@ func _step_agent(a: Dictionary, dt: float, jam: float) -> void:
 		var want: float = ph["speed"]
 		if n.position.y > -1.0:
 			want *= lerpf(1.0, 0.28, clampf(jam, 0.0, 1.0))
+		if closed and a["road"] and n.position.x > GATE_WEST - 4.0 and n.position.x < GATE_EAST + 2.0:
+			want = SPEED * 2.4 # участок под посадку надо освободить за восемь секунд
 		want = minf(want, _headway(a, n))
 		a["v"] = move_toward(a["v"], want, (26.0 if want < a["v"] else 9.0) * dt)
 		var left: float = a["v"] * dt
@@ -256,7 +268,7 @@ func _step_agent(a: Dictionary, dt: float, jam: float) -> void:
 		if a["seg"] < path.size() - 1 and not ph.get("reverse", false):
 			_face(n, path[a["seg"] + 1] - n.position, minf(1.0, dt * 7.0))
 		# У кромки макета машины вырастают и исчезают, а не свисают с края.
-		n.scale = Vector3.ONE * clampf((Layout.HALF_X - 1.0 - absf(n.position.x)) / 5.0, 0.02, 1.0)
+		n.scale = Vector3.ONE * clampf((Layout.ROAD_END + 6.0 - absf(n.position.x)) / 5.0, 0.02, 1.0)
 		if a["seg"] >= path.size() - 1:
 			_next(a)
 	elif ph.has("wait"):
@@ -296,17 +308,20 @@ func _face(n: Node3D, dir: Vector3, w: float) -> void:
 func _headway(a: Dictionary, n: Node3D) -> float:
 	var fwd := n.basis.x.normalized()
 	var best := 99.0
-	for b in agents:
-		if b == a or not b["node"].visible:
-			continue
-		var d: Vector3 = b["node"].position - n.position
-		if absf(d.y) > 3.0 or d.length_squared() > 220.0:
-			continue
-		var ahead := d.dot(fwd)
-		if ahead > 0.5 and absf(d.cross(fwd).y) < 1.7 and (b["node"].basis.x as Vector3).normalized().dot(fwd) > 0.2:
-			best = minf(best, maxf(0.0, (ahead - 9.0) * 2.2))
-	if closed and a["road"] and fwd.x > 0.7 and n.position.x > 38.0 and n.position.x < 49.0:
+	var c := floori(n.position.x / CELL)
+	for i in range(c - 1, c + 2):
+		for b in _lanes.get(i, []):
+			var other: Node3D = b["node"]
+			var d: Vector3 = other.position - n.position
+			var ahead := d.dot(fwd)
+			if ahead <= 0.5 or ahead > 15.0 or absf(d.y) > 3.0 or absf(d.cross(fwd).y) >= 1.7:
+				continue
+			if other.basis.x.dot(fwd) > 0.0:
+				best = minf(best, maxf(0.0, (ahead - 9.0) * 2.2))
+	if closed and a["road"] and fwd.x > 0.7 and n.position.x > 38.0 and n.position.x < GATE_WEST - 4.0:
 		best = minf(best, maxf(0.0, (46.0 - n.position.x) * 1.5))
+	if closed and a["road"] and fwd.x < -0.7 and n.position.x > GATE_EAST + 2.0 and n.position.x < GATE_EAST + 14.0:
+		best = minf(best, maxf(0.0, (n.position.x - GATE_EAST - 5.0) * 1.5))
 	return best
 
 
@@ -351,10 +366,10 @@ func patrol(count: int, done: Callable) -> void:
 	for i in count:
 		var px := gx - 5.0 + i * 5.5
 		var into := smooth([Vector3(px - 14, 0.1, Layout.LANE_EAST), Vector3(px - 6, 0.1, -6), Vector3(px, 0.1, -11.4)])
-		var path := PackedVector3Array([Vector3(-Layout.HALF_X + 1, 0.1, Layout.LANE_EAST)])
+		var path := PackedVector3Array([Vector3(-Layout.ROAD_END - 5, 0.1, Layout.LANE_EAST)])
 		path.append_array(into)
 		var out := smooth([Vector3(px, 0.1, -11.4), Vector3(px - 5, 0.1, -9.5), Vector3(px - 12, 0.1, Layout.LANE_WEST)])
-		out.append(Vector3(-Layout.HALF_X + 1, 0.1, Layout.LANE_WEST))
+		out.append(Vector3(-Layout.ROAD_END - 5, 0.1, Layout.LANE_WEST))
 		spawn("police", [{"wait": i * 1.2}, {"path": path, "speed": SPEED * 1.2}, {"until": done}, {"path": out, "speed": SPEED}])
 
 
@@ -379,7 +394,7 @@ func _lift_run(inbound: bool) -> void:
 	var down := func() -> void: world.lift_target_door = 0.0
 	var a: Dictionary
 	if inbound:
-		var enter := PackedVector3Array([Vector3(-Layout.HALF_X + 1, 0.1, Layout.LANE_EAST)])
+		var enter := PackedVector3Array([Vector3(-Layout.ROAD_END - 5, 0.1, Layout.LANE_EAST)])
 		enter.append_array(smooth([Vector3(-78, 0.1, Layout.LANE_EAST), Vector3(-70, 0.1, -5), Vector3(-66.4, 0.1, -9), Vector3(-66, 0.1, -13), g]))
 		var leave := smooth([Vector3(-66, deep + 0.1, -20), Vector3(-66, deep + 0.1, -12), Vector3(-62.5, deep + 0.1, -7.6), Vector3(-56, deep + 0.1, -7), Vector3(end_x, deep + 0.1, -7)])
 		a = spawn("truck_h", [
@@ -390,7 +405,7 @@ func _lift_run(inbound: bool) -> void:
 	else:
 		var come := smooth([Vector3(end_x, deep + 0.1, -7), Vector3(-56, deep + 0.1, -7), Vector3(-62.5, deep + 0.1, -7.6), Vector3(-66, deep + 0.1, -12), Vector3(-66, deep + 0.1, -20)])
 		var out := smooth([g, Vector3(-66, 0.1, -13), Vector3(-67.5, 0.1, -9.6), Vector3(-74, 0.1, Layout.LANE_WEST)])
-		out.append(Vector3(-Layout.HALF_X + 1, 0.1, Layout.LANE_WEST))
+		out.append(Vector3(-Layout.ROAD_END - 5, 0.1, Layout.LANE_WEST))
 		a = spawn("truck_h", [
 			{"until": _raise.bind(deep)}, {"path": come, "speed": 6.0}, {"wait": 0.6},
 			{"lift": 0.0, "spin": PI, "spin0": 0.0, "yaw": PI / 2}, {"call": up}, {"wait": 1.0},

@@ -19,7 +19,10 @@ const TARP_COST := 8.0
 const TARP_TIME := 45.0
 const RUNWAY_TIME := 24.0
 const RUNWAY_COOLDOWN := 75.0
+const LAWYER_DROP := 8.0
+const LAWYER_COOLDOWN := 60.0
 
+var bal: Dictionary
 var rng := RandomNumberGenerator.new()
 var time := 0.0
 var levels := {}
@@ -35,13 +38,19 @@ var next_snow := 200.0
 var runway_time := 0.0
 var runway_cd := 0.0
 var dummy_cd := 0.0
+var lawyer_cd := 0.0
+var lawyer_n := 0
+var landing_seen := false # за одну посадку наказывают один раз
 var next_accident := 150.0
 var over := false
 var won := false
 var _acc := 0.0
 
 
-func _init(seed_value: int = 0) -> void:
+func _init(seed_value: int = 0, profile := "normal") -> void:
+	bal = Balance.profile(profile)
+	economy.money = bal["start_money"]
+	intel.next_event = bal["first"]
 	if seed_value == 0:
 		rng.randomize()
 	else:
@@ -63,12 +72,16 @@ func _tick(dt: float) -> void:
 	time += dt
 	runway_cd = maxf(0.0, runway_cd - dt)
 	dummy_cd = maxf(0.0, dummy_cd - dt)
+	lawyer_cd = maxf(0.0, lawyer_cd - dt)
 	runway_time = maxf(0.0, runway_time - dt)
 	_step_weather(dt)
 	_step_builds(dt)
 	economy.step(self, dt)
 	traffic.step(self, dt)
 	intel.step(self, dt)
+	if runway_time > 0.0 and not landing_seen and intel.watched():
+		landing_seen = true
+		intel.bump(self, "landing", 18.0, "Посадку на трассу засняли во время проверки")
 	_step_accident(dt)
 	if not over and intel.suspicion >= 100.0:
 		intel.suspicion = 100.0
@@ -166,7 +179,7 @@ func power_demand() -> float:
 
 
 func power_capacity() -> float:
-	return 6.0 + [0.0, 12.0, 26.0, 44.0][level_of("generator")]
+	return bal["grid_free"] + [0.0, 12.0, 26.0, 44.0][level_of("generator")]
 
 
 func readiness() -> float:
@@ -190,16 +203,21 @@ func block_reason(id: String) -> String:
 			return "Сначала: %s" % Catalog.item(r)["name"]
 	if builds.size() >= build_slots():
 		return "Все бригады заняты (%d)" % build_slots()
-	if economy.money < float(Catalog.level(id, level_of(id) + 1)["cost"]):
+	if economy.money < cost_of(id, level_of(id) + 1):
 		return "Не хватает денег"
 	return ""
+
+
+## Цена уровня с учётом множителя партии.
+func cost_of(id: String, lvl: int) -> float:
+	return roundf(float(Catalog.level(id, lvl)["cost"]) * bal["cost"])
 
 
 func start_build(id: String) -> bool:
 	if block_reason(id) != "":
 		return false
 	var lv := Catalog.level(id, level_of(id) + 1)
-	economy.money -= float(lv["cost"])
+	economy.money -= cost_of(id, level_of(id) + 1)
 	builds.append({
 		"id": id, "t": 0.0, "dur": float(lv["time"]), "rock": float(lv["rock"]),
 		"trucks": int(lv["trucks"]), "sent": 0,
@@ -231,6 +249,26 @@ func send_dummies() -> bool:
 	return true
 
 
+func lawyer_cost() -> float:
+	return roundf(bal["law_cost"] * pow(bal["law_growth"], lawyer_n))
+
+
+func can_lawyer() -> bool:
+	return not over and lawyer_cd <= 0.0 and not intel.watched() and intel.suspicion >= 1.0 and economy.money >= lawyer_cost()
+
+
+## Деньги в обмен на спокойствие: каждый следующий раз дороже.
+func hire_lawyer() -> bool:
+	if not can_lawyer():
+		return false
+	economy.money -= lawyer_cost()
+	lawyer_n += 1
+	lawyer_cd = LAWYER_COOLDOWN
+	intel.suspicion = maxf(0.0, intel.suspicion - LAWYER_DROP)
+	log_event("good", "Юрист снял часть вопросов (−%d%%)", [int(LAWYER_DROP)])
+	return true
+
+
 func can_tarp() -> bool:
 	return not over and intel.tarp <= 0.0 and economy.money >= TARP_COST
 
@@ -245,7 +283,7 @@ func cover_spoil() -> bool:
 
 
 func can_land() -> bool:
-	return not over and level_of("runway") > 0 and runway_cd <= 0.0 and not builds.is_empty()
+	return not over and level_of("runway") > 0 and runway_cd <= 0.0 and not quiet and not builds.is_empty()
 
 
 ## Борт садится на трассу: ускоряет стройки, но перекрывает шоссе.
@@ -254,6 +292,7 @@ func call_plane() -> bool:
 		return false
 	runway_cd = RUNWAY_COOLDOWN
 	runway_time = RUNWAY_TIME
+	landing_seen = false
 	var share := 0.3 if level_of("hangar") < 2 else 0.45
 	for b in builds:
 		var add: float = minf(b["dur"] * share, b["dur"] - b["t"] - 0.2)
@@ -262,8 +301,6 @@ func call_plane() -> bool:
 			b["t"] += add
 			b["sent"] = maxi(int(b["sent"]), int(floorf(b["trucks"] * b["t"] / b["dur"])))
 	log_event("info", "Борт принят: стройки ускорены на %d%%", [int(share * 100)])
-	if intel.watched():
-		intel.bump(self, "landing", 18.0, "Посадку на трассу засняли во время проверки")
 	plane_called.emit()
 	return true
 
@@ -300,10 +337,50 @@ func to_dict() -> Dictionary:
 		"version": VERSION, "rng_seed": str(rng.seed), "rng_state": str(rng.state), "time": time,
 		"levels": levels.duplicate(), "builds": builds.duplicate(true), "log": log.duplicate(true),
 		"quiet": quiet, "snow": snow, "snowing": snowing, "next_snow": next_snow,
-		"runway_time": runway_time, "runway_cd": runway_cd, "dummy_cd": dummy_cd,
+		"runway_time": runway_time, "runway_cd": runway_cd, "dummy_cd": dummy_cd, "lawyer_cd": lawyer_cd, "lawyer_n": lawyer_n, "landing_seen": landing_seen,
 		"next_accident": next_accident, "over": over, "won": won,
 		"economy": economy.to_dict(), "traffic": traffic.to_dict(), "intel": intel.to_dict(),
 	}
+
+
+## Пустая строка — файл целый, иначе что именно не так.
+static func validate(d: Dictionary) -> String:
+	for k in ["time", "snow", "snowing", "next_snow", "runway_time", "runway_cd", "dummy_cd", "next_accident"]:
+		if not _num(d.get(k)):
+			return k
+	for k in ["levels", "intel", "economy", "traffic"]:
+		if not d.get(k) is Dictionary:
+			return k
+	for k in ["builds", "log"]:
+		if not d.get(k) is Array:
+			return k
+	for k in ["quiet", "over", "won"]:
+		if not d.get(k) is bool:
+			return k
+	if not d.has_all(["rng_seed", "rng_state"]):
+		return "rng"
+	for id in d["levels"]:
+		if not _num(d["levels"][id]):
+			return "levels.%s" % id
+	for b in d["builds"]:
+		if not b is Dictionary or not b.get("id") is String:
+			return "builds"
+		for k in ["t", "dur", "rock", "trucks", "sent"]:
+			if not _num(b.get(k)):
+				return "builds." + k
+		if b["dur"] <= 0.0 or b["t"] < 0.0 or b["t"] > b["dur"]:
+			return "builds.dur"
+	for e in d["log"]:
+		if not e is Dictionary or not _num(e.get("t")) or not e.get("kind") is String or not e.get("text") is String or not e.get("args", []) is Array:
+			return "log"
+	for part: Array in [["intel", Intel.validate(d["intel"])], ["economy", Economy.validate(d["economy"])], ["traffic", Traffic.validate(d["traffic"])]]:
+		if part[1] != "":
+			return "%s.%s" % part
+	return ""
+
+
+static func _num(v: Variant) -> bool:
+	return (v is float or v is int) and is_finite(v)
 
 
 static func from_dict(d: Dictionary) -> Simulation:
@@ -323,6 +400,9 @@ static func from_dict(d: Dictionary) -> Simulation:
 	s.runway_time = float(d["runway_time"])
 	s.runway_cd = float(d["runway_cd"])
 	s.dummy_cd = float(d["dummy_cd"])
+	s.lawyer_cd = float(d.get("lawyer_cd", 0.0))
+	s.lawyer_n = int(d.get("lawyer_n", 0))
+	s.landing_seen = bool(d.get("landing_seen", false))
 	s.next_accident = float(d["next_accident"])
 	s.over = d["over"]
 	s.won = d["won"]

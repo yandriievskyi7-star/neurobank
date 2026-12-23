@@ -70,6 +70,14 @@ func _run() -> void:
 	_scan(main, "пауза")
 	main.hud.screens.show_slots(false, "pause")
 	_scan(main, "слоты")
+	main.hud.screens.show_settings("pause")
+	_scan(main, "настройки")
+	main.hud.screens._ask_new()
+	_scan(main, "вопрос")
+	for text: String in ["Свернуть", "Развернуть", "Скрыть", FloatPanel.HINT, "Быстрое сохранение", ": файл повреждён", ": из более новой версии игры",
+			"Сохранение сделано в более новой версии игры", "Партия окончена, сохранять нечего"]:
+		if not Loc.EN.has(text):
+			_bad[text] = "сообщение"
 	# Каждый шаблон журнала и каталога обязан иметь перевод с теми же подстановками.
 	var ph := RegEx.create_from_string("%[0-9.]*[a-z%]")
 	var found := func(x: String) -> Array: return ph.search_all(x).map(func(m: RegExMatch) -> String: return m.get_string())
@@ -130,10 +138,12 @@ func _layout(main: Node) -> void:
 			var h: Node = main.hud
 			var rects := {"верх": h.top, "низ": h.bottom, "стройка": h.build, "справа": h.side, "событие": h._banner}
 			_check_rects(rects, code + "/" + g)
-		for screen: String in ["start", "pause", "language", "slots", "end"]:
+		for screen: String in ["start", "pause", "settings", "confirm", "language", "slots", "end"]:
 			match screen:
 				"start": main.hud.screens.show_start()
 				"pause": main.hud.screens.show_pause(1)
+				"settings": main.hud.screens.show_settings("pause")
+				"confirm": main.hud.screens._ask_new()
 				"language": main.hud.screens.show_languages("start")
 				"slots": main.hud.screens.show_slots(false, "start")
 				"end":

@@ -1,5 +1,5 @@
 class_name SidePanel
-extends PanelContainer
+extends FloatPanel
 ## Правая колонка: выбранный объект, улики, контракты, журнал.
 
 signal accept_pressed(id: int)
@@ -11,6 +11,8 @@ var _name: Label
 var _desc: Label
 var _now: Label
 var _btn: Button
+var _stop: Label
+var _seen_offer := 0
 var _tabs: Array[Button]
 var _pages: Array[Control] = []
 var _ev := {}
@@ -25,8 +27,14 @@ var _selected := ""
 
 func _ready() -> void:
 	custom_minimum_size.x = 318
-	var col := VBoxContainer.new()
-	add_child(col)
+	var col := frame("Сводка", "right")
+	var tabs := HBoxContainer.new()
+	tabs.add_theme_constant_override("separation", 4)
+	col.add_child(tabs)
+	_tabs = UiKit.toggle_group(["Улики", "Контракты", "Журнал"], show_page)
+	for b in _tabs:
+		b.size_flags_horizontal = SIZE_EXPAND_FILL
+		tabs.add_child(b)
 	_card = VBoxContainer.new()
 	_card.add_theme_constant_override("separation", 6)
 	col.add_child(_card)
@@ -36,6 +44,8 @@ func _ready() -> void:
 	_card.add_child(_desc)
 	_now = UiKit.para("", 12, UiKit.INFO)
 	_card.add_child(_now)
+	_stop = UiKit.para("", 12, UiKit.AMBER)
+	_card.add_child(_stop)
 	var row := HBoxContainer.new()
 	_card.add_child(row)
 	_btn = UiKit.button("", func() -> void: build_pressed.emit(_selected))
@@ -43,18 +53,16 @@ func _ready() -> void:
 	row.add_child(_btn)
 	row.add_child(UiKit.button("Показать", func() -> void: focus_pressed.emit(_selected)))
 	_card.add_child(HSeparator.new())
-
-	var tabs := HBoxContainer.new()
-	tabs.add_theme_constant_override("separation", 4)
-	col.add_child(tabs)
-	_tabs = UiKit.toggle_group(["Улики", "Контракты", "Журнал"], show_page)
-	for b in _tabs:
-		b.size_flags_horizontal = SIZE_EXPAND_FILL
-		tabs.add_child(b)
 	_pages = [_evidence_page(), _contracts_page(), _log_page()]
 	for p in _pages:
 		col.add_child(p)
 	show_page(0)
+
+
+## Новая партия: строки держат данные старой, их надо собрать заново.
+func reset() -> void:
+	_offers_key = ""
+	_log_key = ""
 
 
 func show_page(i: int) -> void:
@@ -111,6 +119,11 @@ func _log_page() -> Control:
 
 func refresh(sim: Simulation, selected: String) -> void:
 	_selected = selected
+	if visible:
+		_seen_offer = sim.economy.next_id
+	if mode != Mode.OPEN:
+		settle()
+		return
 	_fit()
 	_card.visible = selected != ""
 	if selected != "":
@@ -132,11 +145,10 @@ func refresh(sim: Simulation, selected: String) -> void:
 
 ## Панель по высоте содержимого, но не выше экрана.
 func _fit() -> void:
-	var room := get_viewport_rect().size.y - 252.0 - (_card.get_combined_minimum_size().y if _card.visible else 0.0)
 	for p in _pages:
 		var want := 460.0 if p == _log else (p.get_child(0) as Control).get_combined_minimum_size().y
-		p.custom_minimum_size.y = minf(want, room)
-	size.y = 0.0
+		p.custom_minimum_size.y = minf(want, room(p)) if p.visible else 0.0
+	settle()
 
 
 func _refresh_card(sim: Simulation) -> void:
@@ -145,17 +157,32 @@ func _refresh_card(sim: Simulation) -> void:
 	_name.text = Loc.t("%s, ур. %d") % [Loc.t(it["name"]), lv] if lv > 0 else it["name"]
 	_desc.text = it["desc"]
 	_now.text = (Loc.t("Сейчас: ") + Loc.t(Catalog.level(_selected, lv)["effect"])) if lv > 0 else "Не построено"
-	var b := sim.build_of(_selected)
+	button_state(sim, _selected, _btn, _stop)
+
+
+## Есть ли что показать на значке скрытого окна: новый контракт или улика больше половины.
+func news(sim: Simulation) -> bool:
+	return sim.economy.offers.any(func(o: Dictionary) -> bool: return int(o["id"]) >= _seen_offer) \
+		or sim.intel.evidence.values().any(func(v: float) -> bool: return v > 0.5)
+
+
+## Кнопка стройки и строка с причиной отказа: одинаковы в окне и в короткой карточке.
+static func button_state(sim: Simulation, id: String, btn: Button, stop: Label) -> void:
+	var lv := sim.level_of(id)
+	stop.visible = false
+	var b := sim.build_of(id)
 	if not b.is_empty():
-		_btn.disabled = true
-		_btn.text = Loc.t("Строится, %d%%") % int(100.0 * b["t"] / b["dur"])
-	elif lv >= Catalog.max_level(_selected):
-		_btn.disabled = true
-		_btn.text = "Максимум"
+		btn.disabled = true
+		btn.text = Loc.t("Строится, %d%%") % int(100.0 * b["t"] / b["dur"])
+	elif lv >= Catalog.max_level(id):
+		btn.disabled = true
+		btn.text = Loc.t("Максимум")
 	else:
-		var why := sim.block_reason(_selected)
-		_btn.disabled = why != ""
-		_btn.text = Loc.t(why) if why != "" else Loc.t("%s: %d тыс. ₽") % [Loc.t("Построить" if lv == 0 else "Улучшить"), Catalog.level(_selected, lv + 1)["cost"]]
+		var why := sim.block_reason(id)
+		btn.disabled = why != ""
+		stop.visible = why != ""
+		stop.text = BuildPanel.why_text(sim, id, why)
+		btn.text = Loc.t("%s: %d тыс. ₽") % [Loc.t("Построить" if lv == 0 else "Улучшить"), sim.cost_of(id, lv + 1)]
 
 
 func _refresh_contracts(sim: Simulation) -> void:
@@ -184,6 +211,8 @@ func _refresh_contracts(sim: Simulation) -> void:
 			row["txt"].text = Loc.t("%s, осталось %d с") % [Loc.t("%.0f из %.0f т") % [c["done"], c["need"]] if c["need"] > 0.0 else Loc.t("Идёт"), ceili(c["left"])]
 		else:
 			row["txt"].text = Loc.t("Срок %d с. Предложение исчезнет через %d с") % [int(c["dur"]), ceili(c["expires"])]
+			if c["type"] == "gravel":
+				row["txt"].text += "\n" + Loc.t("Дробилка успеет" if sim.economy.gravel_possible(sim, c) else "Дробилка не успеет: мало породы")
 
 
 func _contract(c: Dictionary, offer: bool, can: bool) -> Control:

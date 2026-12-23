@@ -97,6 +97,62 @@ static func button(text: String, action: Callable, tip := "") -> Button:
 	return b
 
 
+## Значки рисуем линиями: в Inter и в Noto нет нужных знаков, и размер не зависит от языка.
+class Icon extends Control:
+	var kind := "grip"
+	var color := DIM
+	func _draw() -> void:
+		var c := (size * 0.5).round()
+		match kind:
+			"grip":
+				for x in [-2, 2]:
+					for y in [-5, 0, 5]:
+						draw_rect(Rect2(c + Vector2(x - 1, y - 1), Vector2(2, 2)), color)
+			"fold": draw_line(c + Vector2(-5, 0), c + Vector2(5, 0), color, 2.0)
+			"unfold": draw_rect(Rect2(c - Vector2(5, 5), Vector2(10, 10)), color, false, 2.0)
+			"close":
+				draw_line(c + Vector2(-4, -4), c + Vector2(4, 4), color, 2.0, true)
+				draw_line(c + Vector2(4, -4), c + Vector2(-4, 4), color, 2.0, true)
+			"build":
+				for i in 3:
+					draw_rect(Rect2(c + Vector2(-8, 4 - i * 6), Vector2(6 + i * 5, 4)), color)
+			"side":
+				draw_circle(c + Vector2(-2, -2), 6.0, color, false, 2.0, true)
+				draw_line(c + Vector2(3, 3), c + Vector2(8, 8), color, 3.0, true)
+
+
+static func icon(kind: String, px := 14) -> Icon:
+	var i := Icon.new()
+	i.kind = kind
+	i.custom_minimum_size = Vector2(px, px)
+	i.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return i
+
+
+static func icon_button(kind: String, action: Callable, tip: String, px := 28) -> Button:
+	var b := button("", action, tip)
+	b.custom_minimum_size = Vector2(px, px)
+	var i := icon(kind)
+	i.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	b.add_child(i)
+	var dot := Panel.new() # отметка «есть новое»
+	dot.name = "Dot"
+	dot.add_theme_stylebox_override("panel", style(BAD, Color.TRANSPARENT, 0, 5))
+	dot.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	dot.position = Vector2(px - 13, 3)
+	dot.size = Vector2(10, 10)
+	dot.visible = false
+	b.add_child(dot)
+	return b
+
+
+static func set_icon(b: Button, kind: String) -> void:
+	var i: Icon = b.get_child(0)
+	if i.kind != kind:
+		i.kind = kind
+		i.queue_redraw()
+
+
 static func toggle_group(names: Array, on_pick: Callable) -> Array[Button]:
 	var g := ButtonGroup.new()
 	var out: Array[Button] = []
@@ -138,8 +194,8 @@ static func heat_color(v: float) -> Color:
 static func money(v: float) -> String:
 	var n := roundi(v)
 	var s := str(absi(n))
-	if s.length() > 3:
-		s = s.left(-3) + " " + s.right(3)
+	for i in range(s.length() - 3, 0, -3):
+		s = s.insert(i, " ")
 	return ("−" if n < 0 else "") + s
 
 

@@ -2,12 +2,11 @@ class_name Economy
 extends RefCounted
 ## Деньги, порода, щебень и контракты.
 
-const BASE_INCOME := 12.0
 const GRAVEL_PRICE := 0.45
 const CRUSH_RATE: Array[float] = [3.0, 22.0, 45.0, 80.0] # т/мин; без дробилки — редкие самосвалы
 const PILE_TOLERANCE := 20.0
 
-var money := Catalog.START_MONEY
+var money := 0.0 # стартовые деньги задаёт профиль партии
 var pile := 8.0 # порода в отвале, т
 var gravel_rate := 0.0 # текущая переработка, т/мин
 var offers: Array = []
@@ -18,11 +17,13 @@ var next_id := 1
 
 ## Легальный доход, тыс. ₽/мин.
 func legal_income(sim: Simulation) -> float:
-	var total := BASE_INCOME
+	var total: float = sim.bal["base_income"]
 	for id in sim.levels:
-		total += Catalog.sum_field(id, sim.levels[id], "income")
+		total += Catalog.sum_field(id, sim.levels[id], "income") * sim.bal["income"]
 	if sim.level_of("crusher") > 0:
 		total += gravel_rate * GRAVEL_PRICE
+	if sim.quiet:
+		total *= sim.bal["quiet_income"]
 	return total * (0.85 if sim.intel.evidence["jam"] > 0.5 else 1.0)
 
 
@@ -60,7 +61,7 @@ func step(sim: Simulation, dt: float) -> void:
 func _step_contracts(sim: Simulation, dt: float, crushed: float) -> void:
 	next_offer -= dt
 	if next_offer <= 0.0:
-		next_offer = sim.rng.randf_range(35.0, 60.0)
+		next_offer = sim.rng.randf_range(sim.bal["offer_min"], sim.bal["offer_max"])
 		_make_offer(sim)
 	for o in offers.duplicate():
 		o["expires"] -= dt
@@ -117,13 +118,22 @@ func _make_offer(sim: Simulation) -> void:
 			o.merge({"title": "Сервис автопарка", "dur": 80.0, "reward": float(sim.rng.randi_range(28, 48))})
 		"gravel":
 			var need := float(sim.rng.randi_range(3, 8) * 10)
+			need = clampf(need, 10.0, maxf(10.0, floorf((pile + 24.0 * sim.level_of("crusher")) / 10.0) * 10.0))
 			o.merge({"title": "Щебень, %d т" % int(need), "dur": 150.0, "need": need, "reward": roundf(need * 0.95)}, true)
 		"transit":
 			o.merge({"title": "Транзитная колонна", "dur": 70.0, "reward": float(sim.rng.randi_range(40, 70))})
 		"snow":
 			o.merge({"title": "Расчистка перевала", "dur": 45.0, "reward": float(sim.rng.randi_range(26, 40))})
+	o["reward"] = roundf(o["reward"] * sim.bal["contract"])
 	offers.append(o)
 	sim.log_event("info", "Новый контракт: %s (%d тыс. ₽)", [o["title"], roundi(o["reward"])])
+
+
+## Успеет ли дробилка с нынешним отвалом: сколько щебня выйдет за оставшийся срок.
+func gravel_possible(sim: Simulation, c: Dictionary) -> bool:
+	var days: float = float(c.get("left", c["dur"])) / Catalog.DAY
+	var lv := sim.level_of("crusher")
+	return minf(pile, CRUSH_RATE[lv] * days) + 12.0 * lv * days >= c["need"] - c["done"]
 
 
 func accept(sim: Simulation, id: int) -> bool:
@@ -144,6 +154,24 @@ func to_dict() -> Dictionary:
 		"money": money, "pile": pile, "gravel_rate": gravel_rate, "offers": offers.duplicate(true),
 		"active": active.duplicate(true), "next_offer": next_offer, "next_id": next_id,
 	}
+
+
+static func validate(d: Dictionary) -> String:
+	for k in ["money", "pile", "gravel_rate", "next_offer", "next_id"]:
+		if not Simulation._num(d.get(k)):
+			return k
+	for list in ["offers", "active"]:
+		if not d.get(list) is Array:
+			return list
+		for c in d[list]:
+			if not c is Dictionary or not c.get("type") is String or not c.get("title") is String:
+				return list
+			for k in ["id", "expires", "need", "done", "dur", "reward"] + (["left"] if list == "active" else []):
+				if not Simulation._num(c.get(k)):
+					return "%s.%s" % [list, k]
+			if c["dur"] <= 0.0:
+				return list + ".dur"
+	return ""
 
 
 func from_dict(d: Dictionary) -> void:

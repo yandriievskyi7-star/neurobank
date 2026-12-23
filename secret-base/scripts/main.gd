@@ -12,14 +12,17 @@ var selected := ""
 var speed_index := 1
 var quality := 1
 var settings := {}
+var no_saves := false # замер скорости не трогает партии игрока
 
 var _last_speed := 1
 var _auto := false
 var _slow_t := 0.0
 var _ui_t := 0.0
 var _day := 0
+var _held_speed := -1 # скорость до паузы из-за потери фокуса
 var _drag := Vector2.ZERO
 var _dragging := false
+var _held := 0 # кнопка мыши, нажатая в мире
 
 
 func _ready() -> void:
@@ -54,9 +57,22 @@ func _ready() -> void:
 	s.volume_picked.connect(func(bus: String, on: bool) -> void:
 		_set_bus(bus, on)
 		_write_setting(bus, on))
-	s.quit_game.connect(func() -> void: get_tree().quit())
+	s.scale_picked.connect(func(k: float) -> void:
+		_fit_scale()
+		_write_setting("ui_scale", k))
+	s.alpha_picked.connect(func(k: float) -> void:
+		hud.set_alpha(k)
+		_write_setting("ui_alpha", k))
+	s.windows_reset.connect(hud.reset_layout)
+	s.flag_picked.connect(func(flag: String, on: bool) -> void:
+		s.flags[flag] = on
+		_write_setting(flag, on))
+	s.quit_game.connect(_quit)
+	hud.set_layout(settings.get("panels"))
+	hud.layout_changed.connect(func(d: Dictionary) -> void: _write_setting("panels", d))
 	_apply_settings()
 	start_with(Simulation.new())
+	s.playing = false
 	hud.set_playing(false)
 	s.show_start()
 	var bench := Bench.requested()
@@ -81,6 +97,9 @@ func start_with(s: Simulation) -> void:
 	world.bind(s)
 	select("")
 	hud.screens.close()
+	hud.screens.playing = true
+	hud.clear_flash()
+	hud.side.reset()
 	hud.set_playing(true)
 	set_speed(1)
 	hud.refresh(sim, selected, speed_index)
@@ -112,9 +131,19 @@ func _process(dt: float) -> void:
 
 func _autosave() -> void:
 	var day := int(sim.time / Catalog.DAY)
-	if day != _day and not sim.over:
+	if day != _day:
 		_day = day
+		_keep_auto()
+
+
+func _keep_auto() -> void:
+	if hud.screens.playing and not sim.over and not no_saves:
 		SaveStore.save("auto", sim)
+
+
+func _quit() -> void:
+	_keep_auto()
+	get_tree().quit()
 
 
 func set_speed(i: int) -> void:
@@ -142,6 +171,7 @@ func _action(id: String) -> void:
 		"quiet": sim.set_quiet(not sim.quiet)
 		"dummy": sim.send_dummies()
 		"tarp": sim.cover_spoil()
+		"lawyer": sim.hire_lawyer()
 		"plane":
 			if sim.call_plane():
 				world.rig.set_mode("surface")
@@ -150,8 +180,10 @@ func _action(id: String) -> void:
 func _on_logged(e: Dictionary) -> void:
 	if e["kind"] in ["bad", "warn"]:
 		Sfx.play("bad" if e["kind"] == "bad" else "alert")
+	if e["text"].begins_with("Предупреждение") and hud.screens.flags["warn_pause"]:
+		set_speed(0)
 	if e["kind"] in ["bad", "good"]:
-		hud.flash(e["kind"], Loc.entry(e))
+		hud.flash(e["kind"], e["text"], e.get("args", []))
 
 
 func _on_built(id: String) -> void:
@@ -171,7 +203,7 @@ func _on_finished(win: bool) -> void:
 
 func open_menu() -> void:
 	if hud.screens.visible:
-		if hud.screens.kind in ["slots", "language"]:
+		if hud.screens.kind in ["slots", "language", "confirm", "settings"]:
 			hud.screens.go_back()
 		elif hud.screens.kind == "pause" and not sim.over:
 			_resume()
@@ -188,7 +220,9 @@ func _resume() -> void:
 
 
 func _save(slot: String) -> void:
-	if SaveStore.save(slot, sim):
+	if sim.over:
+		hud.flash("warn", "Партия окончена, сохранять нечего")
+	elif SaveStore.save(slot, sim):
 		hud.flash("good", "Игра сохранена")
 	else:
 		hud.flash("bad", "Не удалось записать сохранение")
@@ -197,7 +231,9 @@ func _save(slot: String) -> void:
 func _load(slot: String) -> void:
 	var s := SaveStore.load_slot(slot)
 	if s == null:
-		hud.flash("bad", "Сохранение не найдено или повреждено")
+		var why: String = {"newer": "Сохранение сделано в более новой версии игры"}.get(SaveStore.error, "Сохранение не найдено или повреждено")
+		hud.flash("bad", why)
+		hud.screens.notice(why)
 		return
 	start_with(s)
 	if s.over:
@@ -205,6 +241,35 @@ func _load(slot: String) -> void:
 
 
 # --- Ввод ---
+
+## Карту тянут и над окнами, если кнопку нажали в мире.
+func _input(e: InputEvent) -> void:
+	if _held == 0 or hud.screens.visible:
+		return
+	if e is InputEventMouseMotion:
+		if e.button_mask == 0:
+			_held = 0
+			_dragging = false
+			return
+		_move_map(e)
+		get_viewport().set_input_as_handled()
+	elif e is InputEventMouseButton and not e.pressed and e.button_index == _held:
+		if _dragging and _drag.length() < 6.0:
+			select(world.pick(e.position))
+		_dragging = false
+		_held = 0
+		get_viewport().set_input_as_handled()
+
+
+func _move_map(e: InputEventMouseMotion) -> void:
+	match _held:
+		MOUSE_BUTTON_RIGHT: world.rig.orbit(e.relative)
+		MOUSE_BUTTON_MIDDLE: world.rig.pan(e.relative)
+		MOUSE_BUTTON_LEFT:
+			_drag += e.relative
+			if _drag.length() >= 6.0:
+				world.rig.pan(e.relative)
+
 
 func _unhandled_input(e: InputEvent) -> void:
 	if e is InputEventKey and e.pressed and not e.echo:
@@ -216,23 +281,10 @@ func _unhandled_input(e: InputEvent) -> void:
 			world.rig.zoom(1.0)
 		elif e.button_index == MOUSE_BUTTON_WHEEL_DOWN and e.pressed:
 			world.rig.zoom(-1.0)
-		elif e.button_index == MOUSE_BUTTON_LEFT:
-			if e.pressed:
-				_drag = Vector2.ZERO
-				_dragging = true
-			else:
-				if _dragging and _drag.length() < 6.0:
-					select(world.pick(e.position))
-				_dragging = false
-	elif e is InputEventMouseMotion:
-		if e.button_mask & MOUSE_BUTTON_MASK_RIGHT:
-			world.rig.orbit(e.relative)
-		elif e.button_mask & MOUSE_BUTTON_MASK_MIDDLE:
-			world.rig.pan(e.relative)
-		elif _dragging and e.button_mask & MOUSE_BUTTON_MASK_LEFT:
-			_drag += e.relative
-			if _drag.length() >= 6.0:
-				world.rig.pan(e.relative)
+		elif e.pressed and e.button_index in [MOUSE_BUTTON_LEFT, MOUSE_BUTTON_RIGHT, MOUSE_BUTTON_MIDDLE] and _held == 0:
+			_held = e.button_index
+			_drag = Vector2.ZERO
+			_dragging = e.button_index == MOUSE_BUTTON_LEFT
 
 
 func _key(k: Key) -> void:
@@ -250,8 +302,12 @@ func _key(k: Key) -> void:
 		KEY_F2: world.rig.set_mode("surface")
 		KEY_F3: world.rig.set_mode("scan")
 		KEY_T: _action("quiet")
-		KEY_F5: _save("slot1")
-		KEY_F9: _load("slot1")
+		KEY_B: hud.toggle(hud.build)
+		KEY_J: hud.toggle(hud.side)
+		KEY_TAB: hud.toggle_all()
+		KEY_HOME: hud.reset_layout()
+		KEY_F5: _save("quick")
+		KEY_F9: _load("quick")
 		KEY_F11:
 			var full := DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN
 			DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED if full else DisplayServer.WINDOW_MODE_FULLSCREEN)
@@ -290,6 +346,13 @@ func _fit_resolution() -> void:
 	get_viewport().scaling_3d_scale = [minf(0.75, 900.0 / rows), minf(1.0, 1440.0 / rows), 1.0][quality]
 
 
+## Крупный интерфейс нужен маленьким экранам, но верхняя полоса уже 1240 не сожмётся.
+func _fit_scale() -> void:
+	var w := get_window()
+	var base := maxf(1600.0, 900.0 * w.size.x / maxf(w.size.y, 1.0))
+	w.content_scale_factor = clampf(hud.screens.ui_scale, 0.5, maxf(1.0, base / 1240.0))
+
+
 func set_language(code: String) -> void:
 	Loc.setup(code)
 	_write_setting("language", code)
@@ -320,7 +383,16 @@ func _write_setting(key: String, value: Variant) -> void:
 func _apply_settings() -> void:
 	for bus: String in ["Music", "Sfx"]:
 		_set_bus(bus, bool(settings.get(bus, true)))
+	for flag: String in hud.screens.flags:
+		hud.screens.flags[flag] = bool(settings.get(flag, hud.screens.flags[flag]))
 	get_window().size_changed.connect(_fit_resolution)
+	get_window().min_size = Vector2i(1024, 576)
+	var small := get_window().size.y < 900
+	hud.screens.ui_scale = Screens.SCALES[maxi(0, Screens.SCALES.find(snappedf(float(settings.get("ui_scale", 1.25 if small else 1.0)), 0.01)))]
+	hud.screens.ui_alpha = Screens.ALPHAS[maxi(0, Screens.ALPHAS.find(snappedf(float(settings.get("ui_alpha", 0.95)), 0.01)))]
+	hud.set_alpha(hud.screens.ui_alpha)
+	get_window().size_changed.connect(_fit_scale)
+	_fit_scale()
 	_auto = not settings.has("quality")
 	if _auto:
 		# Встроенная графика начинает с низкой, остальное решит замер.
@@ -346,8 +418,16 @@ func _watch_speed(raw_dt: float) -> void:
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_APPLICATION_FOCUS_OUT:
 		Engine.max_fps = 20
+		if sim and hud.screens.flags["focus_pause"] and speed_index > 0:
+			_held_speed = speed_index
+			set_speed(0)
 	elif what == NOTIFICATION_APPLICATION_FOCUS_IN:
 		Engine.max_fps = 0
+		if _held_speed > 0:
+			set_speed(_held_speed)
+		_held_speed = -1
+	elif what == NOTIFICATION_WM_CLOSE_REQUEST and sim:
+		_keep_auto()
 
 
 func _exit_tree() -> void:

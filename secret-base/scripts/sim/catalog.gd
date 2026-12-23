@@ -4,7 +4,6 @@ extends RefCounted
 ## rock — тонны породы на стройку, trucks — скрытые рейсы, power — потребление, upkeep — тыс. ₽/мин.
 
 const DAY := 60.0
-const START_MONEY := 170.0
 
 const GROUPS := {
 	"base": "Подземные залы",
@@ -78,7 +77,7 @@ const ITEMS := {
 		"name": "Командный пункт", "group": "base", "requires": ["hangar", "generator"], "hidden": true,
 		"desc": "Сердце базы. Когда готовность дойдёт до 100%, начнётся генеральная проверка.",
 		"levels": [
-			{"cost": 210, "time": 70, "rock": 55, "trucks": 6, "power": 7, "upkeep": 4, "effect": "Предупреждение о проверках +8 с"},
+			{"cost": 210, "time": 70, "rock": 55, "trucks": 6, "power": 7, "upkeep": 4, "effect": "Предупреждение о проверках +10 с, в финале +6 с"},
 		],
 	},
 	"camo": {
@@ -102,24 +101,24 @@ const ITEMS := {
 		"desc": "Забирает тепло вентиляции и отдаёт его теплице у подножия.",
 		"levels": [
 			{"cost": 55, "time": 24, "rock": 0, "trucks": 0, "power": 1, "upkeep": 1, "effect": "Тепловой след −55%"},
-			{"cost": 75, "time": 28, "rock": 0, "trucks": 0, "power": 1, "upkeep": 0, "income": 8, "effect": "Тепловой след −80%, теплица +8 тыс./мин"},
-			{"cost": 110, "time": 32, "rock": 0, "trucks": 0, "power": 1, "upkeep": 0, "income": 5, "effect": "Тепловой след −93%, теплица ещё +5 тыс./мин"},
+			{"cost": 75, "time": 28, "rock": 0, "trucks": 0, "power": 1, "upkeep": 0, "income": 6, "effect": "Тепловой след −80%, теплица +6 тыс./мин"},
+			{"cost": 110, "time": 32, "rock": 0, "trucks": 0, "power": 1, "upkeep": 0, "income": 4, "effect": "Тепловой след −93%, теплица ещё +4 тыс./мин"},
 		],
 	},
 	"snowplow": {
 		"name": "Снегоуборочная техника", "group": "cover", "requires": [], "hidden": false,
 		"desc": "Чистит трассу и заодно стирает следы у скалы.",
 		"levels": [
-			{"cost": 40, "time": 16, "rock": 0, "trucks": 0, "power": 0, "upkeep": 1, "income": 6, "effect": "Следы на снегу −70%, подряд +6 тыс./мин"},
-			{"cost": 55, "time": 18, "rock": 0, "trucks": 0, "power": 0, "upkeep": 1, "income": 6, "effect": "Следы −95%, снег не создаёт пробок"},
+			{"cost": 40, "time": 16, "rock": 0, "trucks": 0, "power": 0, "upkeep": 1, "income": 4, "effect": "Следы на снегу −70%, подряд +4 тыс./мин"},
+			{"cost": 55, "time": 18, "rock": 0, "trucks": 0, "power": 0, "upkeep": 1, "income": 4, "effect": "Следы −95%, снег не создаёт пробок"},
 		],
 	},
 	"logistics": {
 		"name": "Логистика и велодорожка", "group": "cover", "requires": [], "hidden": false,
 		"desc": "Живой поток людей и грузов, в котором теряются лишние рейсы.",
 		"levels": [
-			{"cost": 60, "time": 24, "rock": 0, "trucks": 0, "power": 0, "upkeep": 1, "income": 9, "effect": "Велодорожка и веломаршрут: допуск баланса +2, +9 тыс./мин"},
-			{"cost": 110, "time": 34, "rock": 0, "trucks": 0, "power": 1, "upkeep": 2, "income": 20, "effect": "Контейнерный терминал: допуск +5, +20 тыс./мин"},
+			{"cost": 60, "time": 24, "rock": 0, "trucks": 0, "power": 0, "upkeep": 1, "income": 6, "effect": "Велодорожка и веломаршрут: допуск баланса +2, +6 тыс./мин"},
+			{"cost": 130, "time": 34, "rock": 0, "trucks": 0, "power": 1, "upkeep": 2, "income": 12, "effect": "Контейнерный терминал: допуск +5, +12 тыс./мин"},
 		],
 	},
 	"runway": {
@@ -133,29 +132,32 @@ const ITEMS := {
 		"name": "СТО и дорожный сервис", "group": "legal", "requires": [], "hidden": false,
 		"desc": "Заправка и ремонт: деньги и законный повод для грузовиков.",
 		"levels": [
-			{"cost": 60, "time": 20, "rock": 0, "trucks": 0, "power": 1, "upkeep": 0, "income": 20, "effect": "+20 тыс./мин, допуск баланса +1"},
-			{"cost": 95, "time": 28, "rock": 0, "trucks": 0, "power": 1, "upkeep": 0, "income": 22, "effect": "Мойка и боксы: ещё +22 тыс./мин"},
-			{"cost": 150, "time": 36, "rock": 0, "trucks": 0, "power": 1, "upkeep": 0, "income": 30, "effect": "Кафе и мотель: ещё +30 тыс./мин"},
+			{"cost": 60, "time": 20, "rock": 0, "trucks": 0, "power": 1, "upkeep": 0, "income": 16, "effect": "+16 тыс./мин, допуск баланса +1"},
+			{"cost": 110, "time": 28, "rock": 0, "trucks": 0, "power": 1, "upkeep": 0, "income": 14, "effect": "Мойка и боксы: ещё +14 тыс./мин"},
+			{"cost": 190, "time": 36, "rock": 0, "trucks": 0, "power": 1, "upkeep": 0, "income": 18, "effect": "Кафе и мотель: ещё +18 тыс./мин"},
 		],
 	},
 	"crusher": {
 		"name": "Камнедробилка", "group": "legal", "requires": [], "hidden": false,
 		"desc": "Превращает улику в товар: порода уезжает как щебень.",
 		"levels": [
-			{"cost": 65, "time": 22, "rock": 0, "trucks": 0, "power": 1, "upkeep": 1, "income": 7, "effect": "Перерабатывает 22 т/мин, допуск отвала +25 т"},
-			{"cost": 90, "time": 28, "rock": 0, "trucks": 0, "power": 1, "upkeep": 1, "income": 8, "effect": "45 т/мин, допуск +50 т"},
-			{"cost": 130, "time": 34, "rock": 0, "trucks": 0, "power": 1, "upkeep": 1, "income": 10, "effect": "80 т/мин, допуск +75 т"},
+			{"cost": 65, "time": 22, "rock": 0, "trucks": 0, "power": 1, "upkeep": 1, "income": 5, "effect": "Перерабатывает 22 т/мин, допуск отвала +25 т"},
+			{"cost": 100, "time": 28, "rock": 0, "trucks": 0, "power": 1, "upkeep": 1, "income": 6, "effect": "45 т/мин, допуск +50 т"},
+			{"cost": 150, "time": 34, "rock": 0, "trucks": 0, "power": 1, "upkeep": 1, "income": 7, "effect": "80 т/мин, допуск +75 т"},
 		],
 	},
 	"tunnel": {
 		"name": "Сквозной тоннель", "group": "legal", "requires": [], "hidden": false,
 		"desc": "Официальная стройка века: объясняет отвалы и пропускает трассу сквозь гору.",
 		"levels": [
-			{"cost": 150, "time": 60, "rock": 110, "trucks": 0, "power": 1, "upkeep": 1, "income": 26, "effect": "Плата за проезд +26 тыс./мин, допуск отвала +40 т, меньше пробок"},
-			{"cost": 120, "time": 34, "rock": 15, "trucks": 0, "power": 1, "upkeep": 1, "income": 20, "effect": "Освещение и сервисная зона: +20 тыс./мин, пробок ещё меньше"},
+			{"cost": 150, "time": 60, "rock": 110, "trucks": 0, "power": 1, "upkeep": 1, "income": 18, "effect": "Плата за проезд +18 тыс./мин, допуск отвала +40 т, меньше пробок"},
+			{"cost": 160, "time": 34, "rock": 15, "trucks": 0, "power": 1, "upkeep": 1, "income": 14, "effect": "Освещение и сервисная зона: +14 тыс./мин, пробок ещё меньше"},
 		],
 	},
 }
+
+
+static var _sums := {} # накопленные суммы: поле -> объект -> по уровням
 
 
 static func item(id: String) -> Dictionary:
@@ -173,7 +175,12 @@ static func level(id: String, lvl: int) -> Dictionary:
 
 ## Сумма поля по всем построенным уровням объекта.
 static func sum_field(id: String, lvl: int, field: String) -> float:
-	var total := 0.0
-	for i in lvl:
-		total += float(ITEMS[id]["levels"][i].get(field, 0))
-	return total
+	if lvl <= 0:
+		return 0.0
+	var by_id: Dictionary = _sums.get_or_add(field, {})
+	if not by_id.has(id):
+		var acc: Array[float] = [0.0]
+		for l: Dictionary in ITEMS[id]["levels"]:
+			acc.append(acc[-1] + float(l.get(field, 0)))
+		by_id[id] = acc
+	return by_id[id][lvl]

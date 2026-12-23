@@ -65,7 +65,8 @@ func _wait(n: int) -> void:
 
 func _press(main: Node, text: String) -> void:
 	for b: Button in main.hud.find_children("*", "Button", true, false):
-		if (b.text == text or str(b.atr(b.text)) == text) and b.is_visible_in_tree():
+		var shown := str(b.atr(b.text)).get_slice("\n", 0) # вторая строка кнопки — цена или остаток времени
+		if (b.text == text or shown == text) and b.is_visible_in_tree():
 			var p := b.get_global_rect().get_center()
 			var top := root.gui_get_hovered_control()
 			var mv := InputEventMouseMotion.new()
